@@ -1,0 +1,16 @@
+{
+  "name": "runeprogress",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Local-first OSRS progress tracker + RuneLite sync plugin",
+  "type": "module",
+  "scripts": {
+    "test": "node --test tests/js/",
+    "test:e2e": "playwright test",
+    "export:game-data": "node scripts/import/export_game_data.mjs"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.66.1",
+    "esbuild": "^0.28.2"
+  }
+}

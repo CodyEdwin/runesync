@@ -1,0 +1,27 @@
+# Runtime data (SQLite database, generated API key, pid/log files)
+/data/*
+!/data/.gitkeep
+
+# Build output
+/plugin/build/
+*.class
+*.jar
+
+# Dependencies
+node_modules/
+/tools/node/
+/test-results/
+/playwright-report/
+/blob-report/
+
+# Python
+__pycache__/
+*.py[cod]
+.coverage
+htmlcov/
+
+# Editors / OS
+.DS_Store
+*.swp
+.idea/
+.vscode/
