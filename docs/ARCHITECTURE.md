@@ -182,7 +182,7 @@ Any GET/HEAD path that is not `/api` or `/api/...` is served by `StaticRoutes`: 
 ## Testing architecture
 
 - `tests/java/.../RuneSyncLogicTest.java` — 79 checks: pending queue persistence/ack, loot history importer, sync response, manifest parser, XP math, validation errors, activity diffing, price merging, panel rendering.
-- `tests/java/.../RuneSyncContractTest.java` — 118 checks: built jar loaded with RuneLite's real sideloaded `PluginClassLoader` (every class loads, `@PluginDescriptor(name="RuneSync")` discoverable), bridge-managed embedded Quarkus startup, seeds, static files/CSP/traversal, setup + jar download, Host guard via raw socket, sync auth/validation/oversize, two-stage sync pipeline, loot/bank/XP/equipment endpoints, activity pagination/filters, graceful stop without `System.exit`, and persistence verified by a fresh child JVM process.
+- `tests/java/.../RuneSyncContractTest.java` — 120 checks: built jar loaded with RuneLite's real sideloaded `PluginClassLoader` (every class loads, `@PluginDescriptor(name="RuneSync")` discoverable, `@Provides RuneSyncConfig` binding present), bridge-managed embedded Quarkus startup, seeds, static files/CSP/traversal, setup + jar download, Host guard via raw socket, sync auth/validation/oversize, two-stage sync pipeline, loot/bank/XP/equipment endpoints, activity pagination/filters, graceful stop without `System.exit`, and persistence verified by a fresh child JVM process.
 - `tests/js/` — 11 Node tests for shared frontend logic.
 - `tests/e2e/run.mjs` — 26 Playwright checks against the website served by the built plugin jar (`java -jar plugin/build/runesync.jar` with a temp data dir and random port), desktop + mobile screenshots, console-error checks.
 

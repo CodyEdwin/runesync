@@ -2,6 +2,7 @@ package net.runelite.client.plugins.runesync;
 
 
 import com.google.gson.Gson;
+import com.google.inject.Provides;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonNull;
@@ -162,6 +163,17 @@ public class RuneSyncPlugin extends Plugin
 
 	@Inject
 	private RuneSyncConfig config;
+
+	/**
+	 * RuneLite instantiates plugins with a child Guice injector that binds the plugin instance as a
+	 * module. Core plugins provide their config proxies with a @Provides method; without this the
+	 * injector cannot resolve the RuneSyncConfig field above ("No implementation ... was bound").
+	 */
+	@Provides
+	RuneSyncConfig provideConfig(ConfigManager configManager)
+	{
+		return configManager.getConfig(RuneSyncConfig.class);
+	}
 
 	private RuneSyncPanel panel;
 	private NavigationButton navButton;

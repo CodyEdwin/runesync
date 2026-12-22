@@ -218,7 +218,7 @@ More detail (schema, API, sync payload, activity rules, security model): [docs/A
 ## Testing
 
 ```sh
-./scripts/test.sh          # build + 79 Java logic checks + 118 RuneLite-scan & embedded-server contract checks + 11 JS tests
+./scripts/test.sh          # build + 79 Java logic checks + 120 RuneLite-scan & embedded-server contract checks + 11 JS tests
 ./scripts/test.sh e2e      # above + 26 Playwright E2E checks against the built plugin jar's website
 ```
 

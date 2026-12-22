@@ -221,6 +221,20 @@ public final class RuneSyncContractTest
 		check(descriptor != null, "RuneSyncPlugin has @PluginDescriptor");
 		eq("RuneSync", descriptor.getClass().getMethod("name").invoke(descriptor), "plugin descriptor name is RuneSync");
 		check(java.util.Arrays.asList((String[]) descriptor.getClass().getMethod("tags").invoke(descriptor)).contains("runesync"), "plugin descriptor tags include runesync");
+		boolean providesConfig = false;
+		for (java.lang.reflect.Method m : pluginClass.getDeclaredMethods())
+		{
+			if (m.isAnnotationPresent(com.google.inject.Provides.class) && m.getReturnType().getName().equals("net.runelite.client.plugins.runesync.RuneSyncConfig") && m.getParameterCount() == 1)
+			{
+				providesConfig = true;
+			}
+		}
+		// RuneLite creates a child Guice injector with the plugin instance as a module; a config
+		// interface is only bound when the plugin has a @Provides method for it.
+		check(providesConfig, "RuneSyncPlugin has a @Provides RuneSyncConfig method for RuneLite's plugin injector");
+		Class<?> configInterface = loader.loadClass("net.runelite.client.plugins.runesync.RuneSyncConfig");
+		Object configGroup = configInterface.getAnnotation((Class) loader.loadClass("net.runelite.client.config.ConfigGroup"));
+		check(configGroup != null && "runesync".equals(configGroup.getClass().getMethod("value").invoke(configGroup)), "RuneSyncConfig is @ConfigGroup(\"runesync\")");
 
 		Class<?> bridge = loader.loadClass("net.runelite.client.plugins.runesync.RuneSyncBridge");
 		Method start = bridge.getMethod("start", int.class, Path.class, boolean.class);
