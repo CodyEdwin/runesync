@@ -12,12 +12,12 @@ The RuneProgress plugin (`plugin/`) keeps your local tracker up to date with wha
 RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh   # or a desktop RuneLite jar
 ```
 
-Output: `plugin/build/runeprogress.jar` (+ SHA-256 printed by the script). The Sync Setup drawer in the web app serves this jar, its SHA-256 and version automatically.
+Output: `plugin/build/runeprogress.jar` (+ SHA-256 printed by the script). A tested release snapshot is committed at `plugin/dist/runeprogress.jar` with its checksum in `plugin/dist/runeprogress.jar.sha256`. The Sync Setup drawer in the web app serves the built jar if present, otherwise the committed one, together with its SHA-256 and version. The same jar is attached to the [v1.0.0 release](https://github.com/CodyEdwin/runeprogress/releases/tag/v1.0.0) and published to RuneLite Mobile's [`custom-plugins` release](https://github.com/CodyEdwin/runelite-mobile/releases/tag/custom-plugins).
 
 ## 2. Install
 
 - **Desktop RuneLite**: copy `runeprogress.jar` into `~/.runelite/plugins/` and restart RuneLite.
-- **RuneLite Mobile**: copy it into the device's `RuneLite/plugins/` folder. The mobile client's dev plugin reloader picks up changed jars while running; otherwise it loads on the next PLAY.
+- **RuneLite Mobile (in-game update)**: press **Ctrl+Shift+U** in game (or **Update** in the launcher). The client downloads the newest jars listed in the `custom-plugins` release, including `runeprogress.jar`, into `/sdcard/RuneLite/plugins`, where they hot-reload within a couple of seconds. You can also import the jar with *Import plugin (.jar)* or copy it into `RuneLite/plugins/` yourself.
 - Open **Configuration → RuneProgress** and fill in:
   - **Endpoint URL**: e.g. `http://127.0.0.1:8765` (copy from Sync Setup)
   - **Sync key**: reveal/copy from Sync Setup (or read `data/config.json` on the server machine if you are connecting from another device)

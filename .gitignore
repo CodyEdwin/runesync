@@ -2,10 +2,12 @@
 /data/*
 !/data/.gitkeep
 
-# Build output
+# Build output (plugin/dist/ holds the committed release snapshot of the jar)
 /plugin/build/
 *.class
 *.jar
+!/plugin/dist/runeprogress.jar
+!/plugin/dist/runeprogress.jar.sha256
 
 # Dependencies
 node_modules/

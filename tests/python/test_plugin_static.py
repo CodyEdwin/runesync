@@ -2,15 +2,20 @@
 
 from __future__ import annotations
 
+import hashlib
 import re
-import subprocess
+import tempfile
 import unittest
 import zipfile
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+from support import ROOT  # also puts the project root on sys.path
+from server.config import Settings
+
 PLUGIN_SRC = ROOT / "plugin" / "src" / "net" / "runelite" / "client" / "plugins" / "runeprogress"
 JAR = ROOT / "plugin" / "build" / "runeprogress.jar"
+DIST_JAR = ROOT / "plugin" / "dist" / "runeprogress.jar"
+DIST_SHA = ROOT / "plugin" / "dist" / "runeprogress.jar.sha256"
 
 
 class PluginStaticTests(unittest.TestCase):
@@ -78,6 +83,39 @@ class PluginStaticTests(unittest.TestCase):
         if jar.is_file():
             # build.sh prints the checksum; ensure it is non-empty and jar is a valid archive
             self.assertGreater(jar.stat().st_size, 10_000)
+
+    def test_committed_dist_jar_matches_checksum_and_has_plugin_classes(self):
+        self.assertTrue(DIST_JAR.is_file(), "plugin/dist/runeprogress.jar must be committed for backup/download")
+        self.assertTrue(DIST_SHA.is_file(), "plugin/dist/runeprogress.jar.sha256 must be committed")
+        raw = DIST_JAR.read_bytes()
+        digest = hashlib.sha256(raw).hexdigest()
+        self.assertEqual(DIST_SHA.read_text(encoding="utf-8").strip(), digest)
+        self.assertGreater(len(raw), 10_000)
+        with zipfile.ZipFile(DIST_JAR) as archive:
+            names = set(archive.namelist())
+            for expected in [
+                "net/runelite/client/plugins/runeprogress/RuneProgressPlugin.class",
+                "net/runelite/client/plugins/runeprogress/RuneProgressConfig.class",
+                "net/runelite/client/plugins/runeprogress/RuneProgressPanel.class",
+                "net/runelite/client/plugins/runeprogress/SyncClient.class",
+                "net/runelite/client/plugins/runeprogress/PendingStore.class",
+                "net/runelite/client/plugins/runeprogress/LootHistoryImporter.class",
+            ]:
+                self.assertIn(expected, names)
+            self.assertFalse(any(name.startswith("net/runelite/api/gameval/") for name in names))
+            data = archive.read("net/runelite/client/plugins/runeprogress/RuneProgressPlugin.class")
+        self.assertEqual(int.from_bytes(data[6:8], "big"), 55)  # Java 11
+
+    def test_resolved_plugin_jar_prefers_build_then_falls_back_to_dist(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            settings = Settings(root_dir=root)
+            self.assertEqual(settings.resolved_plugin_jar, root / "plugin" / "dist" / "runeprogress.jar")
+            (root / "plugin" / "build").mkdir(parents=True)
+            (root / "plugin" / "build" / "runeprogress.jar").write_bytes(b"built")
+            self.assertEqual(settings.resolved_plugin_jar, root / "plugin" / "build" / "runeprogress.jar")
+            explicit = root / "custom.jar"
+            self.assertEqual(Settings(root_dir=root, plugin_jar=explicit).resolved_plugin_jar, explicit)
 
 
 if __name__ == "__main__":

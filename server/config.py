@@ -46,7 +46,13 @@ class Settings:
 
     @property
     def resolved_plugin_jar(self) -> Path:
-        return self.plugin_jar or (self.root_dir / "plugin" / "build" / "runeprogress.jar")
+        if self.plugin_jar:
+            return self.plugin_jar
+        built = self.root_dir / "plugin" / "build" / "runeprogress.jar"
+        if built.is_file():
+            return built
+        # Fresh clones carry the released jar snapshot in plugin/dist/.
+        return self.root_dir / "plugin" / "dist" / "runeprogress.jar"
 
     @property
     def is_loopback(self) -> bool:

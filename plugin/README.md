@@ -27,13 +27,15 @@ RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh
 
 Run the logic tests with `sh plugin/test.sh`.
 
+A tested release build is committed at `plugin/dist/runeprogress.jar` (checksum in `plugin/dist/runeprogress.jar.sha256`). It is also attached to the [RuneProgress v1.0.0 release](https://github.com/CodyEdwin/runeprogress/releases/tag/v1.0.0) and published to RuneLite Mobile's [`custom-plugins` release](https://github.com/CodyEdwin/runelite-mobile/releases/tag/custom-plugins) so the mobile client can download it in game.
+
 ## Install
 
-1. Start the server (`./scripts/start.sh`) and open <http://127.0.0.1:8765>.
-2. Open **Sync Setup** in the right-hand rail (or on the home page).
-3. Download `runeprogress.jar` and copy it into RuneLite's plugin folder:
+1. Start the server (`./scripts/start.sh`; on a fresh clone the Sync Setup download uses `plugin/dist/runeprogress.jar` automatically).
+2. Open <http://127.0.0.1:8765>, open **Sync Setup** in the right-hand rail (or on the home page) and press **Download runeprogress.jar**.
+3. Copy it into RuneLite's plugins folder:
    - Desktop: `~/.runelite/plugins/`
-   - RuneLite Mobile: `RuneLite/plugins/` on the device
+   - RuneLite Mobile: press **Ctrl+Shift+U** in game (or **Update** in the launcher) to pull it from the `custom-plugins` release into `/sdcard/RuneLite/plugins`, or copy/import the jar yourself.
 4. Restart RuneLite (or hot-load on RuneLite Mobile).
 5. In RuneLite open **Configuration → RuneProgress** and set:
    - **Endpoint URL**: `http://127.0.0.1:8765` (copy from Sync Setup)

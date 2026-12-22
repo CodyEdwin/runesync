@@ -21,7 +21,8 @@ First complete local release.
 - **Seeds**: real Bakerisbeter snapshot from runeprofile.com (2026-12-21) and a separate synthetic Demo profile with rich loot, bank, equipment and XP showcase data.
 - **Ops tooling**: `run.py`, `run.sh`, `scripts/start.sh|stop.sh|status.sh|logs.sh|test.sh`, health-checked background start, pid file, log file, `0600` config.
 - **Docs**: README, architecture/API reference, plugin guide, attribution, screenshots.
-- **Tests**: 70 Python tests, 11 JS `node:test` unit tests, 65-check Java logic test, cross-language Java-client → live-server contract test, 26-check Playwright E2E suite with desktop/mobile screenshots.
+- **Tests**: 72 Python tests, 11 JS `node:test` unit tests, 65-check Java logic test, cross-language Java-client → live-server contract test, 26-check Playwright E2E suite with desktop/mobile screenshots.
+- **Prebuilt plugin jar**: tested Java 11 `runeprogress.jar` committed at `plugin/dist/runeprogress.jar` (+ SHA-256), served automatically by Sync Setup on a fresh clone, attached to the GitHub `v1.0.0` release and published to the RuneLite Mobile `custom-plugins` release for in-game updates.
 
 ### Security
 

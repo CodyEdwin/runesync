@@ -27,7 +27,10 @@ Not affiliated with RuneProfile, RuneLite or Jagex Ltd. See `docs/ATTRIBUTION.md
 ```
 
 Runtime state lives in `data/` (SQLite DB, generated sync key, price/icon caches, pid/log files).
-**Never commit anything under `data/` or `plugin/build/`.**
+**Never commit anything under `data/` or `plugin/build/`.** The tested release snapshot of the
+plugin jar is committed separately at `plugin/dist/runeprogress.jar` (+ `.sha256`); rebuild it with
+`./plugin/build.sh` and copy `plugin/build/runeprogress.jar` there when cutting a release. Sync
+Setup serves the build jar when present, otherwise the committed `plugin/dist` jar.
 
 Useful env vars: `RUNEPROGRESS_HOST`, `RUNEPROGRESS_PORT`, `RUNEPROGRESS_DATA_DIR`,
 `RUNEPROGRESS_SYNC_KEY`, `RUNEPROGRESS_PLUGIN_JAR`, `RUNEPROGRESS_PRICE_REFRESH=0` (fully offline

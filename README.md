@@ -4,6 +4,8 @@ A **local-first Old School RuneScape progress tracker** with a RuneLite plugin t
 
 It looks and feels like an in-game OSRS interface: a two-column stone board with skills, quests, diaries, combat achievements and a collection log browser; plus dedicated Loot Tracker, Bank and XP Tracker pages.
 
+Source, releases and the prebuilt plugin jar live on GitHub: **[CodyEdwin/runeprogress](https://github.com/CodyEdwin/runeprogress)**.
+
 > **About the reference profile:** the site you were thinking of is **[runeprofile.com/Bakerisbeter](https://runeprofile.com/Bakerisbeter)** — `runeprogress.com` does not resolve. This project is an independent local tracker inspired by that profile. It is not affiliated with RuneProfile, RuneLite or Jagex Ltd.
 
 ![RuneProgress home dashboard](docs/screenshots/01-home-desktop.png)
@@ -34,6 +36,12 @@ It looks and feels like an in-game OSRS interface: a two-column stone board with
 | --- | --- |
 | ![XP Tracker](docs/screenshots/14-demo-xp.png) | ![Activities drawer](docs/screenshots/09-drawer-activities.png) |
 
+| Sync Setup drawer (endpoint, key, plugin download) | Mobile layout (worn gear paper-doll) |
+| --- | --- |
+| ![Sync Setup drawer](docs/screenshots/07-drawer-setup.png) | ![RuneProgress on a phone](docs/screenshots/mobile-demo-profile.png) |
+
+All screenshots are captured by the Playwright E2E suite (`tests/e2e/run.mjs`) from the running app.
+
 ## Quick start
 
 Requirements: **Python 3.11+** (tested on 3.14). No pip packages, no Node, no internet connection required to run the site.
@@ -56,7 +64,11 @@ The server binds to `127.0.0.1:8765` by default. To reach it from another device
 
 1. Start the server and open the site.
 2. Click **Sync Setup** in the right-hand rail (or on the home page).
-3. Build/download the plugin jar (see below) and copy `runeprogress.jar` into RuneLite's plugins folder (desktop: `~/.runelite/plugins/`; RuneLite Mobile: `RuneLite/plugins/`). The Sync Setup panel has a direct **Download runeprogress.jar** button once the jar is built.
+3. Get `runeprogress.jar` — any of these works:
+   - **Download runeprogress.jar** in the Sync Setup panel (the server serves `plugin/build/runeprogress.jar` if you built it, otherwise the committed release jar in `plugin/dist/runeprogress.jar`).
+   - Direct from the repo: [`plugin/dist/runeprogress.jar`](plugin/dist/runeprogress.jar) (SHA-256 in `plugin/dist/runeprogress.jar.sha256`, also attached to the [v1.0.0 release](https://github.com/CodyEdwin/runeprogress/releases/tag/v1.0.0)).
+   - On **RuneLite Mobile**: press **Ctrl+Shift+U** in game (or **Update** in the launcher) to pull `runeprogress.jar` from the [`custom-plugins` release](https://github.com/CodyEdwin/runelite-mobile/releases/tag/custom-plugins) into `/sdcard/RuneLite/plugins`, where it hot-reloads. It can also be imported with *Import plugin (.jar)*.
+   Copy it into RuneLite's plugins folder for desktop (`~/.runelite/plugins/`).
 4. In RuneLite open **Configuration → RuneProgress** and paste:
    - **Endpoint URL**: `http://127.0.0.1:8765`
    - **Sync key**: the key from Sync Setup (or `data/config.json`)
@@ -69,6 +81,8 @@ The server binds to `127.0.0.1:8765` by default. To reach it from another device
 ```
 
 It compiles against the RuneLite jar bundled in `../runelite-mobile` by default. For desktop RuneLite use `RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh`.
+
+A tested release build is committed at `plugin/dist/runeprogress.jar` (plus its SHA-256) so a fresh clone can offer the plugin download in Sync Setup without a JDK; rebuilding replaces only your local `plugin/build/runeprogress.jar`.
 
 The plugin collects:
 
@@ -102,7 +116,7 @@ Server environment variables:
 | `RUNEPROGRESS_PORT` | `8765` | Port |
 | `RUNEPROGRESS_DATA_DIR` | `./data` | SQLite DB, config, price cache, item icon cache, pid/log files |
 | `RUNEPROGRESS_SYNC_KEY` | generated | Override the generated sync key (useful for tests/automation; not persisted) |
-| `RUNEPROGRESS_PLUGIN_JAR` | `./plugin/build/runeprogress.jar` | Plugin jar offered by Sync Setup |
+| `RUNEPROGRESS_PLUGIN_JAR` | `./plugin/build/runeprogress.jar`, falling back to `./plugin/dist/runeprogress.jar` | Plugin jar offered by Sync Setup |
 | `RUNEPROGRESS_PRICE_REFRESH` | `1` | Set to `0` to stay fully offline and never fetch prices in the background |
 
 `run.py` also accepts `--host`, `--port`, `--data-dir`, `--plugin-jar`, `--no-seed` and `--log-level`.
@@ -147,7 +161,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). API summary is in tha
 ## Testing
 
 ```sh
-./scripts/test.sh          # Python (70 tests) + JS node:test + plugin build & Java logic tests
+./scripts/test.sh          # Python (72 tests) + JS node:test + plugin build & Java logic tests
 ./scripts/test.sh e2e      # above + Playwright browser E2E (26 checks + screenshots)
 ```
 
