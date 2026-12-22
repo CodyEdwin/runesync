@@ -1,4 +1,4 @@
-// RuneProgress SPA bootstrap and router.
+// RuneSync SPA bootstrap and router.
 
 import * as api from "./api.js";
 import { createDrawerController, createSideRail, openAboutModal } from "./components/shell.js";
@@ -50,7 +50,7 @@ const app = {
 };
 
 function setTitle(parts) {
-  document.title = parts.filter(Boolean).join(" · ") + " | RuneProgress";
+  document.title = parts.filter(Boolean).join(" · ") + " | RuneSync";
 }
 
 function loadingView(label) {
@@ -85,8 +85,8 @@ async function handleRoute(route) {
       if (token !== state.token) return;
       state.profile = null;
       clear(view).append(renderHome({ profiles: state.profiles, previewProfile, game: state.game, icons: state.icons, app }));
-      setTitle(["RuneProgress", "Local OSRS tracker"]);
-      document.title = "RuneProgress · Local OSRS progress tracker";
+      setTitle(["RuneSync", "Local OSRS tracker"]);
+      document.title = "RuneSync · Local OSRS progress tracker";
     } else if (route.name === "profile") {
       let profile;
       try {

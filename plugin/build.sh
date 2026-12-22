@@ -1,9 +1,12 @@
 #!/bin/sh
-# Builds plugin/build/runeprogress.jar (Java 11 bytecode) against RuneLite.
+# Builds the RuneSync RuneLite plugin (plugin/build/runesync.jar): a RuneLite plugin
+# with an embedded Quarkus 3 web server, the RuneSync website and an H2 database.
 #
-# Defaults to the RuneLite jar bundled in ../runelite-mobile. Override RL to
-# compile against another RuneLite client jar, e.g.:
-#   RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh
+# Requirements: JDK 17+ (JAVA_HOME or javac on PATH), Maven 3.9+ (mvn on PATH, or
+# downloaded automatically into plugin/.maven on first use) and a RuneLite client jar.
+#
+# RuneLite jar lookup: $RL, ../runelite-mobile/.../runelite.jar, ~/.runelite/runelite.jar
+# Override the client:  RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh
 set -eu
 HERE="$(cd "$(dirname "$0")" && pwd)"
 ROOT="$(cd "$HERE/.." && pwd)"
@@ -25,28 +28,58 @@ if [ -z "${RL:-}" ] || [ ! -f "$RL" ]; then
     exit 1
 fi
 
-if [ -z "${JAVAC:-}" ]; then
-    if [ -x /usr/lib/jvm/java-21-openjdk-arm64/bin/javac ]; then
-        JAVAC=/usr/lib/jvm/java-21-openjdk-arm64/bin/javac
-        JAR=/usr/lib/jvm/java-21-openjdk-arm64/bin/jar
+if [ -z "${JAVA_HOME:-}" ]; then
+    for candidate in /usr/lib/jvm/java-21-openjdk-arm64 /usr/lib/jvm/java-21-openjdk /usr/lib/jvm/java-17-openjdk; do
+        if [ -x "$candidate/bin/javac" ]; then
+            JAVA_HOME="$candidate"
+            break
+        fi
+    done
+fi
+JAVAC="${JAVAC:-${JAVA_HOME:+$JAVA_HOME/bin/}javac}"
+JAR="${JAR:-$(dirname "$JAVAC")/jar}"
+export JAVA_HOME="${JAVA_HOME:-$(dirname "$(dirname "$JAVAC")")}"
+
+MVN_BIN="${MVN:-}"
+if [ -z "$MVN_BIN" ]; then
+    if command -v mvn >/dev/null 2>&1; then
+        MVN_BIN="$(command -v mvn)"
+    elif [ -x "$HERE/.maven/apache-maven-3.9.16/bin/mvn" ]; then
+        MVN_BIN="$HERE/.maven/apache-maven-3.9.16/bin/mvn"
     else
-        JAVAC="$(command -v javac)"
-        JAR="$(command -v jar)"
+        echo "Maven not found; downloading Apache Maven 3.9.16 into plugin/.maven ..."
+        mkdir -p "$HERE/.maven"
+        curl -fsSL "https://dlcdn.apache.org/maven/maven-3/3.9.16/binaries/apache-maven-3.9.16-bin.tar.gz" | tar xz -C "$HERE/.maven"
+        MVN_BIN="$HERE/.maven/apache-maven-3.9.16/bin/mvn"
     fi
 fi
-JAR="${JAR:-$(dirname "$JAVAC")/jar}"
 
-OUT="$(mktemp -d)"
-trap 'rm -rf "$OUT"' EXIT
-find "$HERE/src" -name '*.java' | sort > "$OUT/sources.txt"
-mkdir -p "$OUT/classes"
-"$JAVAC" --release 11 -encoding UTF-8 -nowarn -cp "$RL" -d "$OUT/classes" @"$OUT/sources.txt"
-if [ -d "$HERE/resources" ]; then
-    cp -R "$HERE/resources/." "$OUT/classes/"
+# Make the local RuneLite client jar available as a Maven artifact (provided scope).
+RL_ARTIFACT="$HOME/.m2/repository/net/runelite/runelite/1.13.9/runelite-1.13.9.jar"
+if [ ! -f "$RL_ARTIFACT" ]; then
+    "$MVN_BIN" -q -B install:install-file -Dfile="$RL" -DgroupId=net.runelite -DartifactId=runelite -Dversion=1.13.9 -Dpackaging=jar
 fi
+
+# 1. Quarkus application uber-jar (embedded web server + website + seed data).
+(cd "$HERE" && "$MVN_BIN" -q -B -DskipTests package)
+UBER="$HERE/target/runesync-2.0.0-runner.jar"
+if [ ! -f "$UBER" ]; then
+    echo "Quarkus build did not produce $UBER" >&2
+    exit 1
+fi
+
+# 2. RuneLite plugin classes compiled against the RuneLite jar and the Quarkus app jar.
+CLASSES="$HERE/target/plugin-classes"
+rm -rf "$CLASSES"
+mkdir -p "$CLASSES"
+find "$HERE/src/plugin/java" -name '*.java' | sort > "$HERE/target/plugin-sources.txt"
+"$JAVAC" --release 17 -encoding UTF-8 -nowarn -cp "$RL:$UBER" -d "$CLASSES" @"$HERE/target/plugin-sources.txt"
+
+# 3. Merge the plugin classes into the runnable plugin jar.
+"$JAR" uf "$UBER" -C "$CLASSES" .
 mkdir -p "$HERE/build"
-"$JAR" cf "$HERE/build/runeprogress.jar" -C "$OUT/classes" .
-echo "Built $HERE/build/runeprogress.jar against $RL"
+cp "$UBER" "$HERE/build/runesync.jar"
+echo "Built $HERE/build/runesync.jar (RuneLite plugin + embedded Quarkus web server)"
 if command -v sha256sum >/dev/null 2>&1; then
-    sha256sum "$HERE/build/runeprogress.jar"
+    sha256sum "$HERE/build/runesync.jar"
 fi

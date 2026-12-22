@@ -1,7 +1,8 @@
 #!/usr/bin/env node
-// End-to-end browser verification for RuneProgress.
-// Starts an isolated server with seeded profiles, drives Chromium through the
-// profile, tracker and drawer flows, checks mobile layouts, and saves screenshots.
+// End-to-end browser verification for RuneSync.
+// Starts the built plugin jar (RuneSync's embedded Quarkus server) on a free port with a
+// temporary data directory, drives Chromium through the profile, tracker and drawer flows,
+// checks mobile layouts, and saves screenshots.
 
 import { spawn } from "node:child_process";
 import fs from "node:fs";
@@ -13,8 +14,9 @@ import { fileURLToPath } from "node:url";
 import { chromium } from "playwright";
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const ARTIFACTS = process.env.E2E_ARTIFACTS || path.join(os.tmpdir(), "runeprogress-e2e");
-const SYNC_KEY = "e2e-test-key-0123456789abcdefghijklmnop";
+const ARTIFACTS = process.env.E2E_ARTIFACTS || path.join(os.tmpdir(), "runesync-e2e");
+const PLUGIN_JAR = path.join(ROOT, "plugin", "build", "runesync.jar");
+let syncKey = null;
 const results = [];
 let serverProcess = null;
 let browser = null;
@@ -48,7 +50,7 @@ function freePort() {
   });
 }
 
-async function waitForHealth(base, timeoutMs = 25000) {
+async function waitForHealth(base, timeoutMs = 90000) {
   const started = Date.now();
   while (Date.now() - started < timeoutMs) {
     try {
@@ -72,20 +74,41 @@ function assertEqual(actual, expected, message) {
 
 async function main() {
   fs.mkdirSync(ARTIFACTS, { recursive: true });
-  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "runeprogress-e2e-data-"));
+  if (!fs.existsSync(PLUGIN_JAR)) {
+    throw new Error(`Missing ${PLUGIN_JAR}. Run ./plugin/build.sh first.`);
+  }
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "runesync-e2e-data-"));
   const port = await freePort();
   const base = `http://127.0.0.1:${port}`;
-  serverProcess = spawn("python3", ["run.py", "--port", String(port), "--data-dir", dataDir], {
+  const javaBin = process.env.JAVA || (process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, "bin", "java") : null)
+    || (fs.existsSync("/usr/lib/jvm/java-21-openjdk-arm64/bin/java") ? "/usr/lib/jvm/java-21-openjdk-arm64/bin/java" : "java");
+  serverProcess = spawn(javaBin, [
+    "-Xmx1g",
+    `-Drunesync.port=${port}`,
+    `-Dquarkus.http.port=${port}`,
+    `-Drunesync.data.dir=${dataDir}`,
+    "-Drunesync.price.refresh=0",
+    "-jar", PLUGIN_JAR,
+  ], {
     cwd: ROOT,
-    env: { ...process.env, RUNEPROGRESS_PRICE_REFRESH: "0", RUNEPROGRESS_SYNC_KEY: SYNC_KEY, PYTHONUNBUFFERED: "1" },
+    env: { ...process.env },
     stdio: ["ignore", "pipe", "pipe"],
   });
   let serverLog = "";
   serverProcess.stdout.on("data", (chunk) => (serverLog += chunk.toString()));
   serverProcess.stderr.on("data", (chunk) => (serverLog += chunk.toString()));
-  const health = await waitForHealth(base);
+  let health;
+  try {
+    health = await waitForHealth(base);
+  } catch (error) {
+    console.error(serverLog.slice(-2000));
+    throw error;
+  }
   assertEqual(health.status, "ok", "server health");
-  console.log(`E2E server ${base} (pid ${serverProcess.pid})`);
+  assertEqual(health.version, "2.0.0", "embedded server version");
+  syncKey = JSON.parse(fs.readFileSync(path.join(dataDir, "config.json"), "utf8")).syncKey;
+  assert(typeof syncKey === "string" && syncKey.length === 43, "generated sync key");
+  console.log(`E2E server ${base} (embedded plugin jar, pid ${serverProcess.pid})`);
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 });
@@ -102,7 +125,7 @@ async function main() {
   await step("home dashboard renders hero, live preview, stats and profiles", async () => {
     await page.goto(`${base}/`, { waitUntil: "networkidle" });
     await page.waitForSelector(".hero");
-    assertEqual(await page.title(), "RuneProgress · Local OSRS progress tracker", "home title");
+    assertEqual(await page.title(), "RuneSync · Local OSRS progress tracker", "home title");
     assert((await page.locator(".hero h1").innerText()).includes("Every level. Every drop."), "hero headline");
     assertEqual(await page.locator(".preview-card .preview-name").innerText(), "Demo", "preview profile");
     assertEqual(await page.locator(".profile-card").count(), 2, "profile cards");
@@ -126,7 +149,7 @@ async function main() {
   await step("Bakerisbeter profile shows real data in the RuneProfile-style board", async () => {
     await page.goto(`${base}/Bakerisbeter`, { waitUntil: "networkidle" });
     await page.waitForSelector(".profile-board");
-    assertEqual(await page.title(), "Bakerisbeter | RuneProgress", "profile title");
+    assertEqual(await page.title(), "Bakerisbeter | RuneSync", "profile title");
     assertEqual(await page.locator(".skill-tile").count(), 24, "skill tiles");
     const leftText = await page.locator(".profile-left").innerText();
     assert(leftText.includes("Bakerisbeter"), "username");
@@ -267,13 +290,13 @@ async function main() {
     assertEqual(endpointValue, `http://127.0.0.1:${port}/api/sync`, "endpoint URL shown");
     const keyInput = page.locator(".key-input");
     assertEqual(await keyInput.getAttribute("type"), "password", "key hidden by default");
-    assertEqual(await keyInput.inputValue(), SYNC_KEY, "sync key value");
+    assertEqual(await keyInput.inputValue(), syncKey, "sync key value");
     await page.locator('.drawer button[aria-label="Show or hide sync key"]').click();
     assertEqual(await keyInput.getAttribute("type"), "text", "key revealed");
-    const download = page.locator('.drawer a[download="runeprogress.jar"]');
+    const download = page.locator('.drawer a[download="runesync.jar"]');
     assertEqual(await download.count(), 1, "plugin download button");
-    assert((await download.getAttribute("href")).endsWith("/api/plugin/runeprogress.jar"), "plugin url");
-    assert((await page.locator(".drawer").innerText()).includes("Install the plugin"), "checklist shown");
+    assert((await download.getAttribute("href")).endsWith("/api/plugin/runesync.jar"), "plugin url");
+    assert((await page.locator(".drawer").innerText()).includes("Install the RuneSync plugin"), "checklist shown");
     await shot("07-drawer-setup", false);
     await page.keyboard.press("Escape");
   });
@@ -449,7 +472,7 @@ async function main() {
       lootEvents: [{ eventId: "e2e-loot-0001", source: "Vorkath", sourceType: "NPC", items: [{ id: 11286, quantity: 1 }, { id: 536, quantity: 5 }] }],
       lootHistory: [{ source: "Zulrah", sourceType: "NPC", kills: 3, items: [{ id: 12932, quantity: 1 }] }],
     };
-    const response = await fetch(`${base}/api/sync`, { method: "POST", headers: { "Content-Type": "application/json", "X-API-Key": SYNC_KEY }, body: JSON.stringify(payload) });
+    const response = await fetch(`${base}/api/sync`, { method: "POST", headers: { "Content-Type": "application/json", "X-API-Key": syncKey }, body: JSON.stringify(payload) });
     assertEqual(response.status, 200, "sync endpoint status");
     const body = await response.json();
     assert(body.ok && body.username === "E2EPlayer" && body.trackers.lootEvents === 1 && body.trackers.bankSnapshot, `sync response: ${JSON.stringify(body)}`);

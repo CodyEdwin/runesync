@@ -16,8 +16,8 @@ export function renderNotFound({ username, profiles = [] }) {
       h("h1", { text: username ? `No profile for ${username}` : "Page not found" }),
       h("p", {
         text: username
-          ? `Nothing has been synced under “${username}” on this machine yet. Open RuneLite with the RuneProgress plugin and run a sync — or try one of the local profiles below.`
-          : "That page doesn’t exist in RuneProgress. Head back to the dashboard to pick a profile.",
+          ? `Nothing has been synced under “${username}” on this machine yet. Open RuneLite with the RuneSync plugin and run a sync — or try one of the local profiles below.`
+          : "That page doesn’t exist in RuneSync. Head back to the dashboard to pick a profile.",
       }),
       h(
         "div",
@@ -46,8 +46,8 @@ export function renderFatal(error) {
       "div",
       { class: "error-card" },
       h("img", { src: "/assets/logo.svg", alt: "", width: 64, height: 64 }),
-      h("div", { class: "drawer-eyebrow", text: "Could not start RuneProgress" }),
-      h("h1", { text: "The local server did not answer" }),
+      h("div", { class: "drawer-eyebrow", text: "Could not start RuneSync" }),
+      h("h1", { text: "The RuneSync server did not answer" }),
       h("p", { text: error && error.message ? error.message : "An unexpected error occurred while loading the app." }),
       h(
         "div",

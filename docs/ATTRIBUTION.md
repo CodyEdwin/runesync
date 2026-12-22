@@ -1,6 +1,6 @@
 # Data sources and attribution
 
-RuneProgress is a private, local-first project. It is **not affiliated with, endorsed by, or
+RuneSync is a private, local-first project. It is **not affiliated with, endorsed by, or
 connected to** RuneProfile, RuneLite, Jagex Ltd. or Old School RuneScape.
 
 ## Profile data
@@ -41,7 +41,7 @@ Demo showcase. Unknown items are fetched on demand by the local server and cache
 `data/item-icons/`.
 
 `web/assets/logo.svg`, `web/assets/favicon.svg` and `web/assets/avatar.svg` are original assets
-created for RuneProgress.
+created for RuneSync.
 
 ## Prices
 
@@ -58,7 +58,7 @@ The RuneProfile plugin at
 consulted to learn which RuneLite events, scripts, interface/config IDs and config groups expose
 in-game data (skills, quests via script 4029, diaries via script 2200, combat achievement varps,
 collection log scripts 7797/2240/4100 and notifications, LootReceived, bank/equipment containers,
-Chat Commands `killcount`/`personalbest`, Loot Tracker config keys). RuneProgress's plugin is an
+Chat Commands `killcount`/`personalbest`, Loot Tracker config keys). RuneSync's plugin is an
 independent implementation with its own code, HTTP client, queue/store, panel and local-API
 contract. No RuneProfile plugin source files are copied into this repository.
 
@@ -71,5 +71,16 @@ a private, non-commercial fan project that displays the account owner's own game
 ## Trademarks
 
 Old School RuneScape and RuneScape are trademarks of Jagex Ltd. RuneLite is a trademark of the
-RuneLite developers. RuneProfile is a project by pgn. RuneProgress is an independent local project
+RuneLite developers. RuneProfile is a project by pgn. RuneSync is an independent local project
 and is not affiliated with or endorsed by any of them.
+
+## Runtime libraries bundled inside the plugin
+
+The built plugin jar bundles the embedded server's runtime dependencies as an uber-jar:
+[Quarkus](https://quarkus.io/) 3.40.2, Eclipse Vert.x, Netty, RESTEasy Reactive (Quarkus REST),
+Jackson, Jakarta EE APIs, JBoss Logging, SmallRye and the pure-Java [H2 Database](https://h2database.com/)
+engine. These are distributed under their respective open-source licenses (Apache License 2.0,
+BSD/MIT-style licenses, EPL 2.0 for Jakarta APIs); see the `META-INF` license files inside the jar.
+RuneLite client classes are **not** bundled — the plugin compiles against the RuneLite client jar
+and runs inside it. The RuneSync plugin is loaded by RuneLite's plugin loader; the embedded
+Quarkus server and H2 database are ordinary runtime dependencies of that plugin.

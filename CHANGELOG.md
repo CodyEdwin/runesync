@@ -1,38 +1,45 @@
 # Changelog
 
-All notable changes to RuneProgress are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
+All notable changes to RuneSync (formerly RuneProgress) are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
-## [1.0.0] — 2026-12-22
+## [2.0.0] — 2026-12-22
 
-First complete local release.
+RuneSync is now a single self-contained RuneLite plugin: the tracker website, API and database run **inside RuneLite** on an embedded **Quarkus 3.40.2** server. No separate Python/Node server is needed.
 
 ### Added
 
-- **Local server** (`server/`, Python stdlib + SQLite): JSON API, authenticated sync endpoint, strict payload validation, activity diff engine, seeded profiles, price service and item icon cache.
-- **RuneProfile-style profile page**: skills, quests (with status filters), achievement diaries (tier breakdown modal), combat achievements (tier grid + task/boss panel with filters and points bar), collection log browser across Bosses/Raids/Clues/Minigames/Other with page search, latest collections and latest activities, keyboard-accessible tabs and tooltips.
-- **Worn equipment paper-doll**: 12-slot gear view with item icons, tooltips, GE gear value and portrait/gear toggle on the character card.
-- **Loot Tracker** (`/<name>/loot`): every drop grouped by monster/event; totals (value, kills, average, sources, live drops, unique items); searchable/filterable/sortable source list; per-source item breakdown and recent drop timeline; empty states; RuneLite history reconciliation so re-imports never double-count.
-- **Bank** (`/<name>/bank`): captured contents with live GE valuation, high-alch value, unique/quantity stats, search/sort/show-more grid, per-item tooltips, top holdings, bank value history chart and manual price refresh.
-- **XP Tracker** (`/<name>/xp`): snapshot history, 24h/7d/30d/all-time ranges, gains stats, total XP chart and per-skill table; graceful no-history state.
-- **Home dashboard**: hero with live profile preview, local aggregate stats, interactive profile search, profile cards and quick links.
-- **Right-hand rail drawers**: profile search, local hiscores with official hiscores link, paginated/filterable activity feed, Sync Setup (endpoint, key reveal/copy, plugin download + SHA-256, checklist, recent sync log).
-- **RuneLite plugin** (`plugin/`): Java 11 standalone hot-loadable jar; manual EventBus registration; skills, quests, diaries, combat achievement varps, boss KCs/PBs, collection log auto-read + notifications, worn equipment, bank snapshots, every `LootReceived` drop with durable UUID queue, RuneLite Loot Tracker history import, XP snapshots, rapid/periodic/manual sync, sidebar panel.
-- **Offline-first pricing**: bundled OSRS Wiki price snapshot (~6,494 items with names/alch values), background refresh every 15 minutes, cache in `data/prices.json`, `RUNEPROGRESS_PRICE_REFRESH=0` offline switch.
-- **Seeds**: real Bakerisbeter snapshot from runeprofile.com (2026-12-21) and a separate synthetic Demo profile with rich loot, bank, equipment and XP showcase data.
-- **Ops tooling**: `run.py`, `run.sh`, `scripts/start.sh|stop.sh|status.sh|logs.sh|test.sh`, health-checked background start, pid file, log file, `0600` config.
-- **Docs**: README, architecture/API reference, plugin guide, attribution, screenshots.
-- **Tests**: 72 Python tests, 11 JS `node:test` unit tests, 65-check Java logic test, cross-language Java-client → live-server contract test, 26-check Playwright E2E suite with desktop/mobile screenshots.
-- **Prebuilt plugin jar**: tested Java 11 `runeprogress.jar` committed at `plugin/dist/runeprogress.jar` (+ SHA-256), served automatically by Sync Setup on a fresh clone, attached to the GitHub `v1.0.0` release and published to the RuneLite Mobile `custom-plugins` release for in-game updates.
+- **Embedded Quarkus application inside the plugin jar** (`plugin/src/main/java/.../runesync/server/`): Quarkus REST + Jackson API, static website serving from the jar with SPA fallback, CSP and security headers, Host-header guard against DNS rebinding, embedded **H2** database, offline-first price service, icon cache and seeding — all started/stopped by the plugin.
+- **RuneSync sidebar panel**: website status and URL, seeded profile summary, **Open RuneSync website**, **Open Sync Setup** (`/#setup`) and **Open my profile**, account/status card, last-sync summary, **Sync now**, and tracker rows (pending drops, bank snapshot, worn equipment, loot history).
+- **In-process sync bridge**: the plugin's collector calls the embedded server's validation + service pipeline directly (same code path as `POST /api/sync`), while the HTTP endpoint remains for external clients with the loopback-only sync key.
+- **Plugin jar download from the running plugin**: `GET /api/plugin/runesync.jar` and `.sha256` serve the running jar.
+- **Plugin-only Maven build** (`plugin/pom.xml`, rewritten `plugin/build.sh`) with Quarkus uber-jar packaging, Java 17 bytecode (Quarkus 3.40.2 is pinned because RuneLite Mobile ships a Java 17 runtime; Quarkus 4 requires Java 21), and automatic Maven download into `plugin/.maven` when `mvn` is missing.
+- **Standalone preview helper** `scripts/run-standalone.sh` for working on the website without RuneLite.
+- `plugin/dist/runesync.jar` (+ `.sha256`) committed as the tested release snapshot; seed data moved to `seed/` and bundled as plugin resources with `web/`.
+- Java test suites: `RuneSyncLogicTest` (79 checks) and `RuneSyncContractTest` (114 checks: built jar loaded in a RuneLite-like classloader, embedded Quarkus boot, HTTP contract, auth/validation/oversize errors, two-stage sync, persistence across a fresh JVM process, and embedded shutdown without `System.exit`). Playwright E2E (26 checks) now runs against the website served by the built plugin jar.
 
-### Security
+### Changed
 
-- Sync key generated on first start, constant-time compared; never revealed to non-loopback clients; stored with owner-only permissions.
-- Loopback-bound servers reject non-loopback `Host` headers (`403 host_not_allowed`) to block DNS-rebinding reads of `/api/setup` and other APIs; the setup endpoint never reflects a foreign Host into URLs.
-- Price refreshes preserve prior prices for items missing from `/latest` and reject empty payloads rather than wiping the offline cache.
-- 2 MiB body limit, media-type check, field-level validation, safe static file resolution, CSP and security headers, no CORS.
+- Renamed the plugin, panel, config group and site branding from RuneProgress to **RuneSync** (plugin descriptor name `RuneSync`, config group `runesync`, site title `RuneSync`).
+- RuneLite plugin settings simplified: **Website port** (default 8765), auto-sync and tracker toggles. Endpoint URL and sync key are no longer needed in plugin config for normal use.
+- Plugin data lives in `~/.runelite/runesync/` (`db/runesync.mv.db`, `config.json` with mode `0600`, `prices.json`, `item-icons/`); pending loot queue is `~/.runelite/runesync-state.json`.
+- Removed the standalone Python server (`server/*.py`, `run.py`, `run.sh`, `scripts/start.sh|stop.sh|status.sh|logs.sh`) and its Python test-suite; the HTTP contract is now covered by the Java contract test and E2E.
+- Quarkus shutdown uses a custom exit handler so stopping the embedded server never terminates RuneLite's JVM.
+
+### Fixed (carried from 1.0.x)
+
+- Foreign `Host` headers are rejected and never reveal the sync key or get reflected into setup URLs.
+- Price refreshes preserve prior prices for items without fresh quotes and reject empty payloads instead of wiping the cache.
+- Auto-sync backs off to the configured interval when an attempt fails (e.g. offline server).
+- `/#setup` deep link opens the Sync Setup drawer and consumes the fragment.
 
 ### Known limitations
 
 - Equipment is shown as a paper-doll rather than RuneProfile's 3D GLB model.
 - Live loot capture relies on RuneLite's built-in Loot Tracker being enabled.
 - Imported RuneLite loot history is aggregate-only (no per-drop timestamps).
+- Quarkus cannot be restarted in the same classloader; changing the website port takes effect after restarting RuneLite.
+- Plugin jar is ~23 MB (Quarkus + H2 + website + seeds) and jar bytes vary slightly per build due to zip timestamps.
+
+## [1.0.0] — 2026-12-22
+
+First complete local release: standalone Python stdlib + SQLite server, RuneProgress ES-module website (profile board, Collection Log, Loot Tracker, Bank, XP Tracker, paper-doll gear, drawers), Java 11 RuneLite plugin (hot-load safe, manual EventBus registration, loot/bank/equipment/XP capture, durable loot queue, loot history import), real Bakerisbeter seed + synthetic Demo profile, offline OSRS Wiki price snapshot, item icon cache, docs, screenshots and automated tests (Python, JS, Java, Playwright E2E).

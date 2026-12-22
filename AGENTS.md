@@ -4,113 +4,72 @@ Guidance for AI coding agents working in this repository.
 
 ## What this project is
 
-**RuneProgress** is a local-first Old School RuneScape progress tracker inspired by
-[RuneProfile](https://runeprofile.com/Bakerisbeter):
+**RuneSync** is a self-contained RuneLite plugin (formerly RuneProgress) that runs a local OSRS progress tracker **inside RuneLite**. Inspired by [RuneProfile](https://runeprofile.com/Bakerisbeter):
 
-- `server/` — Python 3.11+ standard-library HTTP server + SQLite. **No pip dependencies.**
-- `web/` — dependency-free ES-module SPA styled like an in-game OSRS interface. **No build step.**
-- `plugin/` — Java 11 RuneLite plugin that syncs profile, gear, bank and loot to the local server.
-- `tests/` — Python (`unittest`), JavaScript (`node:test`), Java logic/harness, Playwright E2E.
-- `server/seed/` — Bakerisbeter (real snapshot), Demo (synthetic showcase + trackers), bundled
-  OSRS Wiki price snapshot and Demo item icons.
+- `plugin/` — Maven + **Quarkus 3.40.2** project producing one Java 17 uber-jar (`plugin/build/runesync.jar`, ~23 MB):
+  - `plugin/src/main/java/net/runelite/client/plugins/runesync/server/` — embedded Quarkus application: REST API, static website serving from the jar, Host guard, H2 database, prices, icons, sync service, seeding. **Use Quarkus/Jakarta APIs here** (not `javax.*`).
+  - `plugin/src/plugin/java/net/runelite/client/plugins/runesync/` — RuneLite plugin classes (`RuneSyncPlugin`, `RuneSyncPanel`, `RuneSyncConfig`, `PendingStore`, `LootHistoryImporter`, `ManifestParser`, `SyncResponse`), compiled separately and merged into the runner jar by `plugin/build.sh`. **RuneLite APIs use `javax.inject` / RuneLite classes — keep them out of `src/main/java`.**
+  - `plugin/pom.xml`, `plugin/build.sh`, `plugin/dist/runesync.jar` (+ `.sha256`) = committed release snapshot.
+- `web/` — dependency-free ES-module SPA, bundled into the plugin jar (`runesync/web/`). **No build step.**
+- `seed/` — `bakerisbeter.json` (real public snapshot), `demo.json` + `demo_trackers.json` (synthetic showcase), `prices.json` (OSRS Wiki snapshot), `icons/`. Bundled into the jar as `runesync/seed/`.
+- `tests/` — Java (`tests/java`: logic + embedded contract), JavaScript (`tests/js`: `node:test`), Playwright E2E (`tests/e2e/run.mjs`).
+- `scripts/` — `test.sh`, `run-standalone.sh`, data import/dev helpers.
 
 Not affiliated with RuneProfile, RuneLite or Jagex Ltd. See `docs/ATTRIBUTION.md`.
 
 ## Running
 
+In normal use **RuneLite runs the plugin** (install `plugin/dist/runesync.jar` or update via the RuneLite Mobile `custom-plugins` release). For website development without RuneLite:
+
 ```sh
-./scripts/start.sh       # background, health-checked, logs in data/server.log
-./scripts/status.sh
-./scripts/logs.sh
-./scripts/stop.sh
-./run.sh                 # foreground
+./scripts/run-standalone.sh [port] [data-dir]   # runs plugin/build/runesync.jar standalone
 ```
 
-Runtime state lives in `data/` (SQLite DB, generated sync key, price/icon caches, pid/log files).
-**Never commit anything under `data/` or `plugin/build/`.** The tested release snapshot of the
-plugin jar is committed separately at `plugin/dist/runeprogress.jar` (+ `.sha256`); rebuild it with
-`./plugin/build.sh` and copy `plugin/build/runeprogress.jar` there when cutting a release. Sync
-Setup serves the build jar when present, otherwise the committed `plugin/dist` jar.
+Runtime state lives in `~/.runelite/runesync/` (`db/runesync.mv.db`, `config.json` 0600, `prices.json`, `item-icons/`); pending loot is `~/.runelite/runesync-state.json`. System properties for tests/preview: `runesync.port`, `quarkus.http.port`, `runesync.data.dir`, `runesync.price.refresh=0` (offline prices).
 
-Useful env vars: `RUNEPROGRESS_HOST`, `RUNEPROGRESS_PORT`, `RUNEPROGRESS_DATA_DIR`,
-`RUNEPROGRESS_SYNC_KEY`, `RUNEPROGRESS_PLUGIN_JAR`, `RUNEPROGRESS_PRICE_REFRESH=0` (fully offline
-prices). See README for all options.
+**Never commit runtime state**, `plugin/build/`, `plugin/target/`, `plugin/.maven/`, `tests/build/`, `node_modules/`. The committed release snapshot is `plugin/dist/runesync.jar` (+ `.sha256`); refresh it after `./plugin/build.sh` when cutting a release.
+
+## Build
+
+```sh
+./plugin/build.sh                                  # JDK 17+, Maven 3.9+ (auto-downloaded), RuneLite jar
+RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh
+```
+
+- Quarkus is pinned to **3.40.2** because RuneLite Mobile's runtime is Java 17 (Quarkus 4 class files need Java 21).
+- `build.sh` installs the RuneLite jar into `~/.m2` as `net.runelite:runelite:1.13.9` (provided scope), runs `mvn package`, compiles `src/plugin/java`, merges with `jar uf`.
+- Do not add RuneLite classes to `plugin/src/main/java`: Quarkus ArC rejects `javax.inject.Inject` on scanned classes.
 
 ## Routes and features
 
-- `/` home dashboard; `/<username>` profile board; `/<username>/loot` Loot Tracker;
-  `/<username>/bank` Bank; `/<username>/xp?range=24h|7d|30d|all` XP Tracker.
-- Profile query state: `tab=skills|quests|diaries|cas`, `page=<clog page>`, `ca-view`, `ca-tier`,
-  `ca-monster`, `ca-type`, `ca-completed`. Loot: `source=<key>`. XP: `range`.
-- `RuneProgressPlugin` collects skills, quests (script 4029), diaries (script 2200), CA varps,
-  KCs/PBs (`killcount`/`personalbest` config groups), collection log (scripts 7797/2240/4100,
-  notifications), equipment (`InventoryID.EQUIPMENT`), bank (`InventoryID.BANK`), every
-  `LootReceived` event (durable queue), RuneLite Loot Tracker history (`loottracker` config keys
-  `drops_*`), and XP snapshots via the server's `POST /api/sync`.
+- `/` home dashboard; `/<username>` profile board; `/<username>/loot` Loot Tracker; `/<username>/bank` Bank; `/<username>/xp?range=24h|7d|30d|all` XP Tracker.
+- Profile query state: `tab=skills|quests|diaries|cas`, `page=<clog page>`, `ca-view`, `ca-tier`, `ca-monster`, `ca-type`, `ca-completed`. Loot: `source=<key>`. XP: `range`. `/#setup` opens the Sync Setup drawer.
+- `RuneSyncPlugin` collects skills, quests (script 4029), diaries (2200), CA varps, KCs/PBs (`killcount`/`personalbest` config groups), collection log (7797/2240/4100, notifications), equipment (`InventoryID.EQUIPMENT`), bank (`InventoryID.BANK`), every `LootReceived` event (durable `PendingStore`), RuneLite Loot Tracker history (`loottracker` `drops_*`), and XP snapshots. It calls `RuneSyncServer.syncJson(payload)` in-process; `POST /api/sync` (key auth) shares the same validation/service pipeline.
 
 ## Testing
 
 ```sh
-./scripts/test.sh          # Java plugin tests/build -> Python tests -> JS unit tests
-./scripts/test.sh e2e      # plus Playwright browser E2E (needs npm install + chromium)
-sh plugin/test.sh          # build jar + Java logic tests only
-python3 -m unittest discover -s tests/python -p 'test_*.py' -v
-node --test tests/js/
-node tests/e2e/run.mjs
+./scripts/test.sh          # plugin build -> Java logic (79 checks) -> embedded contract (114 checks) -> JS unit (11)
+./scripts/test.sh e2e      # plus Playwright E2E (26 checks) against the built plugin jar's website
 ```
 
-- Node 20+ is required for JS/E2E tests (`NODE=/path/to/node ./scripts/test.sh` if not on PATH).
-  Install JS dev deps once with `npm install` and `npx playwright install chromium`.
-- E2E starts its own temp server with `RUNEPROGRESS_PRICE_REFRESH=0`, so it is deterministic and
-  does not touch `data/`.
-- `tests/python/test_plugin_contract.py` compiles the real plugin client classes and
-  `tests/java/.../PluginSyncHarness.java` against the RuneLite jar and syncs them through live HTTP.
+- `tests/java/.../RuneSyncLogicTest.java` — plugin helpers + server logic (XP, validation, progress, prices, pending queue, importer, manifest, panel rendering).
+- `tests/java/.../RuneSyncContractTest.java` — loads the built jar in a RuneLite-like classloader, boots the embedded Quarkus server, checks seeds/static/CSP/setup/Host guard/sync/auth/errors/loot/bank/XP/equipment/pagination, verifies `stop()` does not exit the JVM, and restarts in a child JVM process to verify persistence.
+- `tests/js/` — shared frontend pure logic (`web/js/xp.js`, `game.js`).
+- `tests/e2e/run.mjs` — spawns `java -Drunesync.port=… -Dquarkus.http.port=… -Drunesync.data.dir=<tmp> -Drunesync.price.refresh=0 -jar plugin/build/runesync.jar` and drives Chromium; screenshots in `$E2E_ARTIFACTS` (default `<tmp>/runesync-e2e`).
+- Node 20+ is only for JS/E2E (`npm install` once; Playwright Chromium installed).
 
 ## Conventions
 
-- **Backend**: Python 3.11+ style, type hints, dataclasses, small modules with explicit
-  responsibilities. **All SQL lives in `server/db.py`.** Validation lives in
-  `server/validation.py`. Tracker aggregation lives in `server/trackers.py`. When changing sync
-  payload fields update both `server/validation.py` and the plugin collector.
-- **Data integrity**: sync writes are atomic in one SQLite transaction (`Database.commit_sync`).
-  `syncId` makes retries idempotent; loot events carry UUIDs (`event_id UNIQUE`); bank snapshots
-  dedupe by fingerprint; imported Loot Tracker history stores live baselines so re-imports never
-  double-count. Keep these properties when extending.
-- **Frontend**: ES modules with explicit imports; no frameworks, no CDN/runtime third-party
-  requests. Build DOM with `h()` / text nodes — never interpolate untrusted data into `innerHTML`.
-  Reuse CSS variables and components in `web/css/`. Shared pure logic belongs in `web/js/xp.js` or
-  `web/js/game.js` so Node tests can cover it.
-- **Security**: server binds to `127.0.0.1` by default. `POST /api/sync` requires the generated
-  sync key. `/api/setup` reveals the key only to loopback clients. Never log the key or sync
-  payloads. Validate and bound all HTTP input; static files must stay inside `web/`.
-- **Pricing/icons**: offline-first. The bundled snapshot in `server/seed/prices.json` must keep
-  working without network. Unknown item icons are fetched only by the server and cached.
-- **Data**: `web/data/game.json` and icon maps are generated from RuneProfile's open-source data.
-  Regenerate with `npm run export:game-data -- --source /path/to/runeprofile`; do not hand-edit the
-  generated file. Keep attribution current.
-
-## Plugin / hot-load notes (RuneLite Mobile 1.13.9)
-
-- **No `@Subscribe`** in plugin classes: hot-loaded subscriber methods fail with
-  `LambdaConversionException`. Register consumers manually in `startUp()` via
-  `eventBus.register(Class, consumer, 0)` and unregister in `shutDown()`.
-- **No `net.runelite.api.gameval.*`** classes: the installed jar lacks them. Use the named numeric
-  constants at the top of `RuneProgressPlugin.java` (scripts 4029, 2200, 4100, 7797, 2240, 3346,
-  3347; search toggle `0x026d_004c`; varbits 11959, 12061, 1777, 16684, 13049; varcstr 387/388;
-  bank widget group 12; quest scroll group 153; equipment container 94; bank container 95).
-- Client API calls belong on the client thread (`ClientThread.invokeLater`, event handlers).
-  Network/disk work belongs on the plugin's daemon scheduler. Never block the client thread.
-- Every player-visible panel mutation must go through `runOnUi` / `SwingUtilities.invokeLater`.
-- Build with `./plugin/build.sh` (defaults to `../runelite-mobile/.../runelite.jar`; override
-  `RL=`). Plugin jar is compiled with `--release 11`.
-- Loot events must be saved to `~/.runelite/runeprogress-state.json` (via `PendingStore`) and
-  removed only after the server acknowledges a sync. Never clear the queue on failure.
-- Do not add a dependency on third-party libraries beyond what RuneLite's client jar exposes
-  (Gson, Guava, SLF4J are available).
-- Account safety: never auto-login, read browser tokens or perform account actions.
+- **Server (Quarkus)**: Jakarta APIs, Jackson `JsonNode`/maps, no ORM (plain JDBC via `Database` with synchronized single connection + explicit transactions). All SQL lives in `Database.java`. Validation in `Validation.java`. Tracker aggregation in `Trackers.java`. Activity diffing in `Progress.java`. When changing sync payload fields update `Validation.java`, `Payload.java`, `Trackers.java`, `Service.java` and the plugin collector together.
+- **Data integrity**: `Service.sync` holds `syncLock`; `syncId` replays return the cached result (`duplicate: true`); loot events carry UUIDs (`event_id UNIQUE`); bank snapshots dedupe by fingerprint; imported Loot Tracker history stores live baselines so re-imports never double count; `Database.commitSync` is one transaction. Keep these properties.
+- **Frontend**: ES modules with explicit imports; no frameworks, no CDN/runtime third-party requests. Build DOM with `h()` / text nodes — never interpolate untrusted data into `innerHTML`. Reuse CSS variables/components. Shared pure logic belongs in `web/js/xp.js` or `web/js/game.js` so Node tests cover it.
+- **Security**: server binds `127.0.0.1` only; `POST /api/sync` requires the generated key (constant time); `/api/setup` reveals the key only to loopback clients with a loopback `Host` header; never log the key or payloads; bound and validate all input; static resources resolved only inside `runesync/web`.
+- **Embedded Quarkus**: never call Quarkus's default exit handler (`System.exit`); `RuneSyncServer` passes a custom `BiConsumer` to `Quarkus.run`. Starting the server must never block the RuneLite startup/EDT thread. Use the thread context classloader = plugin classloader when starting Quarkus.
+- **Plugin / hot-load constraints (RuneLite Mobile 1.13.9)**: no `@Subscribe` (manual `eventBus.register(Class, consumer, 0)` in `startUp()`, unregister in `shutDown()`); no `net.runelite.api.gameval.*`; client APIs only on the client thread; network/disk/bridge work on the plugin's daemon scheduler; all panel mutations via `SwingUtilities.invokeLater`; Java 17 bytecode; never auto-login or touch account credentials.
+- **Pricing/icons**: offline-first — the bundled snapshot in `seed/prices.json` and icons in `seed/icons/` must keep working without network; unknown item icons are fetched only by the server and cached.
+- **Data**: `web/data/game.json` and icon maps are generated from RuneProfile's open-source data. Regenerate with `npm run export:game-data -- --source /path/to/runeprofile`; do not hand-edit the generated file. `seed/demo_trackers.json` is generated by `scripts/dev/build_demo_trackers.py`.
 
 ## Docs to keep current
 
-`README.md` (user guide), `docs/ARCHITECTURE.md` (design, API, payload), `docs/PLUGIN.md` and
-`plugin/README.md`, `CHANGELOG.md`, `docs/ATTRIBUTION.md`. Update `scripts/test.sh` help text and
-tests when adding endpoints or plugin behavior.
+`README.md` (user guide), `CHANGELOG.md`, `docs/ARCHITECTURE.md` (design, schema, API, payload), `docs/PLUGIN.md` and `plugin/README.md`, `docs/ATTRIBUTION.md`, `AGENTS.md`. Update `scripts/test.sh` and tests when adding endpoints or plugin behaviour.

@@ -280,7 +280,7 @@ export function renderHome({ profiles, previewProfile, game, icons, app }) {
       h(
         "p",
         { class: "hero-lead" },
-        "A complete, private OSRS progress tracker that runs on your machine. ",
+        "A complete, private OSRS progress tracker built into RuneLite. ",
         h("strong", { text: "RuneLite syncs your skills, quests, collection log, bank, gear and every loot drop" }),
         " straight into this dashboard — no accounts, no cloud, no waiting.",
       ),
@@ -292,7 +292,7 @@ export function renderHome({ profiles, previewProfile, game, icons, app }) {
         { class: "hero-trust" },
         h("span", null, icon("shield", 14), "Stays on this device"),
         h("span", null, icon("refresh", 14), "Syncs automatically"),
-        h("span", null, icon("database", 14), "SQLite + offline prices"),
+        h("span", null, icon("database", 14), "Built-in server + offline prices"),
       ),
     ),
     previewProfile
@@ -329,7 +329,7 @@ export function renderHome({ profiles, previewProfile, game, icons, app }) {
     h(
       "div",
       { class: "home-section-head" },
-      h("div", null, h("h2", { class: "home-section-title", id: "how-heading", text: "The whole nine yards, wired into RuneLite" }), h("p", { class: "home-section-sub", text: "One local server and one plugin replace a pile of spreadsheets and screenshots." })),
+      h("div", null, h("h2", { class: "home-section-title", id: "how-heading", text: "The whole nine yards, wired into RuneLite" }), h("p", { class: "home-section-sub", text: "One RuneLite plugin replaces a pile of spreadsheets and screenshots." })),
     ),
     h(
       "div",
@@ -338,15 +338,15 @@ export function renderHome({ profiles, previewProfile, game, icons, app }) {
         "article",
         { class: "how-card" },
         h("span", { class: "how-num", text: "1" }),
-        h("h3", { text: "Keep the server running" }),
-        h("p", null, "Start it with ", h("code", { text: "./scripts/start.sh" }), ". The site listens on ", h("code", { text: "127.0.0.1:8765" }), " and stores everything in ", h("code", { text: "data/runeprogress.db" }), "."),
+        h("h3", { text: "Run RuneLite with RuneSync" }),
+        h("p", null, "Install the RuneSync plugin in RuneLite. It serves this site itself on ", h("code", { text: "127.0.0.1:8765" }), " and stores everything in ", h("code", { text: "~/.runelite/runesync" }), "."),
         h("div", { class: "how-action" }, h("button", { class: "btn btn-sm", type: "button", onClick: (event) => app.openDrawer("setup", event.currentTarget) }, icon("settings", 14), "Open Sync Setup")),
       ),
       h(
         "article",
         { class: "how-card" },
         h("span", { class: "how-num", text: "2" }),
-        h("h3", { text: "Wear the plugin while you play" }),
+        h("h3", { text: "Play with RuneSync enabled" }),
         h("p", null, "Skills, quests, diaries, combat achievements, collection log and worn gear sync on login, after milestones and every 15 minutes. Existing RuneLite loot history is imported automatically."),
         h("div", { class: "how-action" }, h("button", { class: "btn btn-sm", type: "button", onClick: (event) => app.openDrawer("setup", event.currentTarget) }, icon("download", 14), "Get the plugin")),
       ),
@@ -374,7 +374,7 @@ export function renderHome({ profiles, previewProfile, game, icons, app }) {
   const footer = h(
     "footer",
     { class: "home-footer" },
-    h("span", { class: "disclaimer" }, "RuneProgress is an independent local project inspired by RuneProfile. Not affiliated with RuneProfile, RuneLite or Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd."),
+    h("span", { class: "disclaimer" }, "RuneSync is an independent local project inspired by RuneProfile. Not affiliated with RuneProfile, RuneLite or Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd."),
     h("span", null, h("a", { href: "https://runeprofile.com/Bakerisbeter", target: "_blank", rel: "noopener noreferrer" }, "Reference profile ↗")),
   );
 
@@ -384,7 +384,7 @@ export function renderHome({ profiles, previewProfile, game, icons, app }) {
     h(
       "header",
       { class: "home-nav" },
-      h("a", { class: "home-brand", href: "/", "data-link": true }, h("img", { src: "/assets/logo.svg", alt: "", width: 36, height: 36 }), h("span", { class: "home-brand-name", text: "RuneProgress" }), h("span", { class: "home-brand-tag", text: "Local" })),
+      h("a", { class: "home-brand", href: "/", "data-link": true }, h("img", { src: "/assets/logo.svg", alt: "", width: 36, height: 36 }), h("span", { class: "home-brand-name", text: "RuneSync" }), h("span", { class: "home-brand-tag", text: "Local" })),
       h(
         "div",
         { class: "home-nav-actions" },

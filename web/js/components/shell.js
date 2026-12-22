@@ -34,7 +34,7 @@ import { ActivityRow } from "./recent.js";
 export function createSideRail({ onAction }) {
   const avatar = h(
     "a",
-    { class: "rail-avatar", href: "/", "data-link": true, "aria-label": "RuneProgress home", title: "Home" },
+    { class: "rail-avatar", href: "/", "data-link": true, "aria-label": "RuneSync home", title: "Home" },
     h("img", { src: "/assets/avatar.svg", alt: "", width: 46, height: 46 }),
   );
   const buttons = {};
@@ -522,10 +522,10 @@ function buildSetupDrawer(context, close, skipFocus = false) {
       h("div", { class: "setup-card-head" }, h("div", { class: "setup-card-title", text: "1 · Plugin connection" }), h("span", { class: "pill", text: s.listen.loopbackOnly ? "Localhost only" : `LAN · ${s.listen.host}` })),
       h("div", { class: "field-label" }, "Endpoint URL", h("span", { class: "field-hint", style: { marginTop: "0" }, text: "RuneLite → Endpoint URL" })),
       endpointField,
-      h("div", { class: "field-hint", text: "In RuneLite: Configuration → RuneProgress → Endpoint URL. Use the default http://127.0.0.1:8765 when the client and this server run on the same device." }),
+      h("div", { class: "field-hint", text: "The RuneSync plugin serves this website from inside RuneLite — no separate server is needed. The endpoint above is for external tools posting to /api/sync." }),
       h("div", { class: "field-label", style: { marginTop: "12px" } }, "Sync key", h("span", { class: "field-hint", style: { marginTop: "0" }, text: "RuneLite → Sync key" })),
       keyRow,
-      h("div", { class: "field-hint", text: "The key proves the sync came from your RuneLite plugin. Keep it private — it is only shown to loopback clients." }),
+      h("div", { class: "field-hint", text: "The RuneSync plugin syncs in-process and needs no key. This key authenticates external clients posting to /api/sync — keep it private; it is only shown to loopback clients." }),
     );
 
     // Plugin download card
@@ -536,17 +536,17 @@ function buildSetupDrawer(context, close, skipFocus = false) {
         h(
           "div",
           { class: "copy-row" },
-          h("a", { class: "btn btn-primary", href: "/api/plugin/runeprogress.jar", download: "runeprogress.jar" }, icon("download", 15), "Download runeprogress.jar"),
+          h("a", { class: "btn btn-primary", href: "/api/plugin/runesync.jar", download: "runesync.jar" }, icon("download", 15), "Download runesync.jar"),
           h("button", { class: "btn", type: "button", onClick: () => copyWithToast(s.plugin.sha256 || "", "SHA-256 copied") }, icon("copy", 15), "Copy SHA-256"),
         ),
         h("p", { class: "field-hint", text: `SHA-256: ` }),
       );
       pluginCard.lastElementChild.append(h("span", { class: "setup-sha", text: s.plugin.sha256 || "unknown" }));
-      pluginCard.append(h("p", { class: "field-hint", text: "Drop the jar into RuneLite's plugins folder and restart (or hot-load) RuneLite. On RuneLite Mobile that is RuneLite/plugins/." }));
+      pluginCard.append(h("p", { class: "field-hint", text: "The running plugin jar is served here. On RuneLite Mobile press Ctrl+Shift+U in game (or Update in the launcher) to download it into /sdcard/RuneLite/plugins, or copy it to ~/.runelite/plugins and restart RuneLite." }));
     } else {
       pluginCard.append(
-        h("div", { class: "setup-empty-note", text: "The plugin jar has not been built yet. From the project folder run ./plugin/build.sh, then reopen this panel." }),
-        h("pre", { class: "setup-code", text: "./plugin/build.sh\ncp plugin/build/runeprogress.jar ~/.runelite/plugins/" }),
+        h("div", { class: "setup-empty-note", text: "The running plugin jar could not be located. Download it from the GitHub release or rebuild it with ./plugin/build.sh, then reopen this panel." }),
+        h("pre", { class: "setup-code", text: "./plugin/build.sh\ncp plugin/build/runesync.jar ~/.runelite/plugins/" }),
       );
     }
 
@@ -554,7 +554,7 @@ function buildSetupDrawer(context, close, skipFocus = false) {
     const steps = h(
       "ol",
       { class: "setup-steps" },
-      h("li", null, h("strong", { text: "Install the plugin" }), " and enable it. It creates your local profile on first login and syncs automatically in the background."),
+      h("li", null, h("strong", { text: "Install the RuneSync plugin" }), " and enable it. RuneLite then serves this website itself at ", h("code", { text: "http://127.0.0.1:8765" }), " and syncs your profile automatically in the background."),
       h("li", null, h("strong", { text: "Open your bank once" }), " so the plugin can capture every item and value it. Bank value history starts from that snapshot."),
       h("li", null, h("strong", { text: "Loot is tracked automatically" }), " from RuneLite's Loot Tracker events. Existing Loot Tracker history is imported on first sync."),
       h("li", null, h("strong", { text: "Open your Collection Log" }), " once to capture items. Quests, diaries, combat achievements, skills and worn equipment sync on every update."),
@@ -591,7 +591,7 @@ function buildSetupDrawer(context, close, skipFocus = false) {
       h("div", { class: "drawer-section" }, pluginCard),
       h("div", { class: "drawer-section" }, h("div", { class: "section-label", text: "3 · Checklist" }), steps),
       h("div", { class: "drawer-section" }, logCard),
-      h("div", { class: "drawer-footnote", text: "All data stays in data/runeprogress.db on this machine. Prices refresh from the OSRS Wiki API when online and fall back to the bundled snapshot offline." }),
+      h("div", { class: "drawer-footnote", text: "All data stays in ~/.runelite/runesync on this machine. Prices refresh from the OSRS Wiki API when online and fall back to the bundled snapshot offline." }),
     );
     if (!skipFocus) {
       const first = element.querySelector(".drawer-close");
@@ -608,12 +608,12 @@ export function openAboutModal(app) {
   const profiles = app.getContext().profileCount;
   openModal({
     eyebrow: "Local-first OSRS tracker",
-    title: "About RuneProgress",
+    title: "About RuneSync",
     content: h(
       "div",
       { class: "about-body" },
-      h("p", { text: "RuneProgress keeps a complete copy of your Old School RuneScape progress on this machine: skills, quests, achievement diaries, combat achievements, collection log, loot from every monster, bank contents and value, worn equipment and XP history." }),
-      h("p", { text: "RuneLite sends snapshots to a local SQLite database through an authenticated API. Nothing is uploaded to a third-party server. GE prices refresh from the OSRS Wiki prices API when online and fall back to a bundled snapshot offline." }),
+      h("p", { text: "RuneSync keeps a complete copy of your Old School RuneScape progress on this machine: skills, quests, achievement diaries, combat achievements, collection log, loot from every monster, bank contents and value, worn equipment and XP history." }),
+      h("p", { text: "RuneSync runs inside RuneLite: the plugin embeds a Quarkus web server, this website and an embedded H2 database. Nothing is uploaded to a third-party server. GE prices refresh from the OSRS Wiki API when online and fall back to the bundled snapshot offline." }),
       h("p", { class: "c-muted", text: "Inspired by RuneProfile (runeprofile.com). Not affiliated with RuneProfile, RuneLite or Jagex Ltd. Old School RuneScape is a trademark of Jagex Ltd." }),
     ),
     actions: [{ label: "Close", variant: "primary", onClick: () => {} }],

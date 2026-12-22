@@ -152,7 +152,7 @@ export function renderLootPage({ profile, data, game, icons, route, app }) {
       emptyState({
         iconName: "coins",
         title: "No loot tracked yet",
-        text: "Enable RuneLite's Loot Tracker plugin while playing. RuneProgress listens to every loot event, values each item with GE prices and imports the loot history RuneLite already stores — then this page fills up automatically.",
+        text: "Enable RuneLite's Loot Tracker plugin while playing. RuneSync listens to every loot event, values each item with GE prices and imports the loot history RuneLite already stores — then this page fills up automatically.",
         actions: [
           h("a", { class: "btn btn-primary", href: hrefForProfile(profile.username), "data-link": true }, icon("shield", 15), "Back to profile"),
           h("button", { class: "btn", type: "button", onClick: (event) => app.openDrawer("setup", event.currentTarget) }, icon("settings", 15), "Open Sync Setup"),
@@ -458,7 +458,7 @@ export function renderBankPage({ profile, data, game, icons, route, app }) {
       emptyState({
         iconName: "database",
         title: "No bank snapshot yet",
-        text: "Open your bank in-game once while RuneLite is running with the RuneProgress plugin enabled. It captures every item and stack, values the bank with GE prices, and starts tracking value history whenever your bank changes.",
+        text: "Open your bank in-game once while RuneLite is running with the RuneSync plugin enabled. It captures every item and stack, values the bank with GE prices, and starts tracking value history whenever your bank changes.",
         actions: [
           h("a", { class: "btn btn-primary", href: hrefForProfile(profile.username), "data-link": true }, icon("shield", 15), "Back to profile"),
           h("button", { class: "btn", type: "button", onClick: (event) => app.openDrawer("setup", event.currentTarget) }, icon("settings", 15), "Open Sync Setup"),
@@ -723,7 +723,7 @@ export function renderXpPage({ profile, data, game, icons, route, app }) {
         h(
           "p",
           { class: "tr-sub", style: { marginTop: "4px" } },
-          "RuneProgress saves a lightweight XP snapshot every time the plugin syncs. The first snapshot is the baseline; after your next sync, gains, XP per day and the total XP chart appear here automatically. ",
+          "RuneSync saves a lightweight XP snapshot every time the plugin syncs. The first snapshot is the baseline; after your next sync, gains, XP per day and the total XP chart appear here automatically. ",
           "Current totals are already live below.",
         ),
       ),

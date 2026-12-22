@@ -22,8 +22,8 @@ import {
 } from "../../web/js/xp.js";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
-const baker = JSON.parse(fs.readFileSync(path.join(root, "server/seed/bakerisbeter.json"), "utf8"));
-const demo = JSON.parse(fs.readFileSync(path.join(root, "server/seed/demo.json"), "utf8"));
+const baker = JSON.parse(fs.readFileSync(path.join(root, "seed/bakerisbeter.json"), "utf8"));
+const demo = JSON.parse(fs.readFileSync(path.join(root, "seed/demo.json"), "utf8"));
 
 test("level thresholds match OSRS", () => {
   assert.equal(LEVELS_XP.length, 99);

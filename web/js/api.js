@@ -19,7 +19,7 @@ async function request(path, options = {}) {
       ...options,
     });
   } catch {
-    throw new ApiError("Could not reach the local RuneProgress server.", { code: "network_error" });
+    throw new ApiError("Could not reach the local RuneSync server.", { code: "network_error" });
   }
   let payload = null;
   const contentType = response.headers.get("content-type") || "";

@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Build the rich Demo tracker dataset (loot, bank, equipment, XP history).
 
-Writes ``server/seed/demo_trackers.json`` and downloads item icons into
-``server/seed/icons/`` so the Demo profile looks complete offline. The real
+Writes ``seed/demo_trackers.json`` and downloads item icons into
+``seed/icons/`` so the Demo profile looks complete offline. The real
 Bakerisbeter seed is never touched by this script.
 """
 
@@ -17,10 +17,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
-SEED = ROOT / "server" / "seed"
+SEED = ROOT / "seed"
 ICON_DIR = SEED / "icons"
 CDN = "https://cdn.runeprofile.com/item/{item_id}.png"
-UA = "RuneProgress/1.0 (local OSRS progress tracker; personal use)"
+UA = "RuneSync/2.0 (local OSRS progress tracker; personal use)"
 
 FINAL_AT = datetime(2026, 5, 16, 18, 13, 50, tzinfo=timezone.utc)
 

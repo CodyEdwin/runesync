@@ -4,10 +4,13 @@
 
 # Build output (plugin/dist/ holds the committed release snapshot of the jar)
 /plugin/build/
+/plugin/target/
+/plugin/.maven/
+/tests/build/
 *.class
 *.jar
-!/plugin/dist/runeprogress.jar
-!/plugin/dist/runeprogress.jar.sha256
+!/plugin/dist/runesync.jar
+!/plugin/dist/runesync.jar.sha256
 
 # Dependencies
 node_modules/

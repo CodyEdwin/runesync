@@ -26,8 +26,8 @@ import {
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), "utf8"));
 const game = readJson("web/data/game.json");
-const baker = readJson("server/seed/bakerisbeter.json");
-const demo = readJson("server/seed/demo.json");
+const baker = readJson("seed/bakerisbeter.json");
+const demo = readJson("seed/demo.json");
 const icons = {
   skillsIcons: readJson("web/data/icons/skills-icons.json"),
   skillIconsLarge: readJson("web/data/icons/skill-icons-large.json"),

@@ -1,5 +1,5 @@
 // Dependency-free SVG line/area chart used by the Bank value history and XP
-// tracker. Returns an <svg> element; colors inherit the RuneProgress palette.
+// tracker. Returns an <svg> element; colors inherit the RuneSync palette.
 
 const NS = "http://www.w3.org/2000/svg";
 

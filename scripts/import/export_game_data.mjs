@@ -50,7 +50,7 @@ for (const file of required) {
   }
 }
 
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "runeprogress-export-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "runesync-export-"));
 const entry = path.join(tmp, "entry.ts");
 fs.writeFileSync(
   entry,

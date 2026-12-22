@@ -1,97 +1,107 @@
-# RuneLite plugin guide
+# RuneSync plugin guide
 
-The RuneProgress plugin (`plugin/`) keeps your local tracker up to date with what is happening in RuneLite. It is a standalone, hot-loadable jar built for Java 11 and compiled against RuneLite's API (the RuneLite Mobile 1.13.9 jar by default).
+**RuneSync** is a RuneLite plugin that embeds the RuneSync website, API and database. Installing the plugin is all you need: enable **RuneSync** in RuneLite's plugin list, open the sidebar panel and press **Open RuneSync website**.
 
-- Technical source details and settings are also in [plugin/README.md](../plugin/README.md).
-- Everything sent by the plugin goes to the **Endpoint URL** you configure (default `http://127.0.0.1:8765`).
+- Source and releases: <https://github.com/CodyEdwin/runesync>
+- In-game updates on RuneLite Mobile come from the [`custom-plugins` release](https://github.com/CodyEdwin/runelite-mobile/releases/tag/custom-plugins).
 
-## 1. Build
+## 1. Install and update
 
-```sh
-./plugin/build.sh                                  # uses ../runelite-mobile runelite.jar
-RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh   # or a desktop RuneLite jar
-```
+- **RuneLite Mobile (in-game update):** press **Ctrl+Shift+U** in game (or **Update** in the launcher). The client downloads the newest jars listed in the `custom-plugins` release, including `runesync.jar`, into `/sdcard/RuneLite/plugins`, where they hot-reload. You can also import the jar with *Import plugin (.jar)*.
+- **Desktop RuneLite:** copy [`plugin/dist/runesync.jar`](../plugin/dist/runesync.jar) (or the asset on the [v2.0.0 release](https://github.com/CodyEdwin/runesync/releases/tag/v2.0.0)) into `~/.runelite/plugins/` and restart RuneLite.
+- **From the website:** the running plugin serves its own jar at `/api/plugin/runesync.jar`; the Sync Setup drawer has a **Download runesync.jar** button.
 
-Output: `plugin/build/runeprogress.jar` (+ SHA-256 printed by the script). A tested release snapshot is committed at `plugin/dist/runeprogress.jar` with its checksum in `plugin/dist/runeprogress.jar.sha256`. The Sync Setup drawer in the web app serves the built jar if present, otherwise the committed one, together with its SHA-256 and version. The same jar is attached to the [v1.0.0 release](https://github.com/CodyEdwin/runeprogress/releases/tag/v1.0.0) and published to RuneLite Mobile's [`custom-plugins` release](https://github.com/CodyEdwin/runelite-mobile/releases/tag/custom-plugins).
+Requirements: RuneLite on **Java 17+** (the jar is Java 17 bytecode; the embedded Quarkus 3.40.2 server needs Java 17).
 
-## 2. Install
+## 2. First run
 
-- **Desktop RuneLite**: copy `runeprogress.jar` into `~/.runelite/plugins/` and restart RuneLite.
-- **RuneLite Mobile (in-game update)**: press **Ctrl+Shift+U** in game (or **Update** in the launcher). The client downloads the newest jars listed in the `custom-plugins` release, including `runeprogress.jar`, into `/sdcard/RuneLite/plugins`, where they hot-reload within a couple of seconds. You can also import the jar with *Import plugin (.jar)* or copy it into `RuneLite/plugins/` yourself.
-- Open **Configuration → RuneProgress** and fill in:
-  - **Endpoint URL**: e.g. `http://127.0.0.1:8765` (copy from Sync Setup)
-  - **Sync key**: reveal/copy from Sync Setup (or read `data/config.json` on the server machine if you are connecting from another device)
+1. Enable **RuneSync** and open its sidebar panel. It shows **Website: Running** and `http://127.0.0.1:8765` (the default port; change **Website port** in Configuration → RuneSync and restart RuneLite if needed).
+2. Press **Open RuneSync website**. First start creates `~/.runelite/runesync/`:
+   - `db/runesync.mv.db` — embedded H2 database, seeded with **Bakerisbeter** (real captured snapshot) and **Demo** (synthetic showcase).
+   - `config.json` — generated sync key (used only by external `POST /api/sync` clients), mode `0600`.
+   - `prices.json`, `item-icons/` — caches.
+3. Log in with RuneLite. The plugin syncs automatically (login +4 s, milestones, loot, bank/equipment changes, every 15 minutes) and after pressing **Sync now** in the panel.
+4. Open your **bank** once so it can be captured, and open the **Collection Log** once so every page is read (new items are also captured from notifications). Enable RuneLite's **Loot Tracker** plugin to capture live drops.
 
-Press **Sync now** in the RuneProgress sidebar panel at any time.
+No endpoint URL or sync key is needed in RuneSync's config: the plugin syncs in-process through the embedded server's validation and service pipeline.
 
 ## 3. What is captured and when
 
 | Data | Trigger | Notes |
 | --- | --- | --- |
-| Skills, quests, achievement diaries, combat achievements, boss KCs/PBs, XP snapshot | Login, rapid events, manual sync, every 15 minutes | Quests read via script 4029, diaries via 2200, CA varps + quest IDs from `/api/manifest`, KCs/PBs from RuneLite Chat Commands config groups `killcount` / `personalbest` |
-| Collection Log items | Opening the Collection Log (script 7797 + automatic search toggle + init script 2240) and live new-item notifications | Parses collection-log transmit script 4100; notifications from chat varbit 11959 and popup varc strings 387/388. Ignores the POH adventure log (varbit 12061) so other players' logs are never captured. |
-| Worn equipment | Every sync | Reads `InventoryID.EQUIPMENT` (94), maps slots head/cape/amulet/weapon/body/shield/arms/legs/gloves/boots/ring/ammo; sends `equipment: []` when everything is unequipped |
-| Bank | Bank open, bank container changes, every sync | Reads `InventoryID.BANK` (95), skips empty/filler slots, canonicalises noted items, merges stacks; the server dedupes identical banks by fingerprint |
-| Every loot drop | RuneLite's **Loot Tracker** `LootReceived` event | All drops, not just valuables. Events are queued in `~/.runelite/runeprogress-state.json` with UUIDs and retried until acknowledged |
-| Existing RuneLite Loot Tracker history | First successful sync of each plugin session | Reads `loottracker` config keys `drops_<TYPE>_<name>`; sends aggregate kills/item totals, no fabricated timestamps |
-| Valuable drop activities | Derived server-side from accepted live drops ≥ 1M gp | The plugin does not send them separately, so retries never duplicate feed entries |
+| Skills, quests, achievement diaries, combat achievements, boss KCs/PBs, XP snapshot | Login, rapid events, manual sync, every 15 minutes | Quests via script 4029, diaries via 2200, CA varps + quest IDs from the in-process manifest, KCs/PBs from RuneLite Chat Commands config (`killcount` / `personalbest`) |
+| Collection Log items | Opening the Collection Log (script 7797 + automatic search toggle + init 2240), live new-item notifications | Parses transmit script 4100; notifications from chat varbit 11959 and popup varc strings 387/388. POH adventure log (varbit 12061) is ignored so other players' logs are never captured |
+| Worn equipment | Every sync | Reads `InventoryID.EQUIPMENT` (94), maps all 12 slots; sends `equipment: []` when everything is unequipped |
+| Bank | Bank open, bank container changes, every sync | Reads `InventoryID.BANK` (95), skips empty/filler slots, canonicalises noted items, merges stacks; server dedupes identical banks by fingerprint |
+| Every loot drop | RuneLite's **Loot Tracker** `LootReceived` event | All drops, queued in `~/.runelite/runesync-state.json` with UUIDs and retried until acknowledged |
+| Existing RuneLite Loot Tracker history | First sync of each session | Reads `loottracker` config keys `drops_<TYPE>_<name>`; sends aggregate kills/items (no fabricated timestamps) |
+| Valuable drop activities | Derived server-side from newly accepted live drops ≥ 1M gp | Retries never duplicate feed entries |
 
-### Rapid-sync triggers
-
-After login (~4 s), collection log open/notification, quest completed scroll, combat task completion chat, achievement diary completion mesbox, bank open/change, equipment change, and each loot event (3 s coalescing). All rapid triggers respect the **Auto sync** setting; **Sync now** always works. With Auto sync disabled, loot events remain queued on disk until a manual sync.
+Rapid syncs are coalesced per trigger (about 2–4 s delay). **Sync now** always works. Loot events are written to disk before syncing and removed only after the server accepts them.
 
 ## 4. Sidebar panel
 
-- **Account & endpoint** card.
-- **Status** card: current state (`Waiting for login`, `Synced successfully`, `Server offline`, `Sync key rejected`, etc.) and last sync summary/source.
-- **Trackers** rows: pending drops, bank snapshot, worn equipment, loot history import state.
-- **Sync now**, **Open profile**, **Open Sync Setup** buttons.
-- Updates are marshalled to the Swing EDT.
+- **Website** card — running status, site URL, seeded profile summary; **Open RuneSync website**, **Open Sync Setup** (opens `/#setup` directly), **Open my profile**.
+- **Account** card — character name and sync status.
+- **Last sync** card — time and summary (activities, drops, items, bank/gear) plus **Sync now**.
+- **Trackers** card — pending drops, bank snapshot, worn equipment, loot-history import state.
 
-## 5. Settings
+## 5. Settings (Configuration → RuneSync)
 
 | Setting | Key | Default |
 | --- | --- | --- |
-| Endpoint URL | `endpoint` | `http://127.0.0.1:8765` |
-| Sync key (secret) | `syncKey` | empty |
+| Website port (1024–65535) | `port` | `8765` |
 | Auto sync | `autoSync` | `true` |
-| Auto sync interval (5–120) | `autoSyncMinutes` | `15` |
+| Auto sync interval (5–120 minutes) | `autoSyncMinutes` | `15` |
 | Track all loot drops | `trackLoot` | `true` |
 | Import RuneLite loot history | `importLootHistory` | `true` |
 | Track bank & value | `trackBank` | `true` |
 | Track worn equipment | `trackEquipment` | `true` |
 | Include clan | `includeClan` | `true` |
 
-## 6. Hot-load & RuneLite Mobile constraints
+Changing the port requires restarting RuneLite (Quarkus cannot restart in the same JVM/classloader).
 
-- EventBus consumers are registered manually with `eventBus.register(Class, consumer, 0)` in `startUp()` and unregistered in `shutDown()`. **No `@Subscribe` is used** because hot-loaded subscriber methods on this RuneLite Mobile JVM fail with `LambdaConversionException`.
-- No `net.runelite.api.gameval.*` classes are referenced (the installed 1.13.9 jar lacks them). Stable numeric IDs are named constants at the top of `RuneProgressPlugin.java`.
-- Client API access happens only on the client thread (`ClientThread.invokeLater`, event handlers, `GameTick`). HTTP calls and disk writes run on a private daemon `ScheduledExecutorService` named `runeprogress-sync`.
-- Syncs never overlap (`AtomicBoolean syncRunning`); rapid syncs are coalesced with a sequence number; scheduler futures are cancelled in `shutDown()`.
+## 6. Data, backup and security
 
-## 7. Reliability & troubleshooting
+- Everything is stored in `~/.runelite/runesync/` (plus `~/.runelite/runesync-state.json` for pending loot). Back up that folder to keep your history; delete `db/` to start fresh.
+- The website listens on `127.0.0.1` only. Other devices cannot reach it; to use the site from another device on your LAN you would need a local reverse proxy/tunnel — the plugin itself is loopback-only.
+- `/api/setup` reveals the sync key only to loopback clients with a loopback `Host` header; foreign `Host` headers are rejected.
+- The plugin never logs payloads or the key, never auto-logs-in and performs no account actions.
+
+## 7. Building from source
+
+```sh
+./plugin/build.sh                                  # uses ../runelite-mobile runelite.jar
+RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh   # desktop RuneLite jar
+```
+
+Needs JDK 17+, Maven 3.9+ (auto-downloaded into `plugin/.maven` on first run if `mvn` is absent) and a RuneLite client jar. See [plugin/README.md](../plugin/README.md).
+
+## 8. Hot-load / RuneLite Mobile constraints
+
+- EventBus consumers are registered manually (`eventBus.register(Class, consumer, 0)`) in `startUp()` and unregistered in `shutDown()`. No `@Subscribe` — hot-loaded subscriber methods on RuneLite Mobile's JVM fail with `LambdaConversionException`.
+- No `net.runelite.api.gameval.*` classes (the installed 1.13.9 jar lacks them); stable numeric IDs are named constants at the top of `RuneSyncPlugin.java`.
+- Client API access happens only on the client thread; HTTP/disk/bridge work runs on the plugin scheduler or the embedded server thread.
+- The embedded Quarkus server is started on a background thread and stopped with a custom exit handler so stopping it never exits RuneLite.
+- RuneLite Mobile's dev reloader scans every class in a changed jar; hot-reloading the ~23 MB RuneSync jar takes several seconds (first load at PLAY is not affected).
+
+## 9. Troubleshooting
 
 | Symptom | Fix |
 | --- | --- |
-| Panel: **Sync key rejected** | Recopy Sync key from Sync Setup / `data/config.json` into RuneProgress settings |
-| Panel: **Server offline** | `./scripts/start.sh`, check `./scripts/status.sh`, verify Endpoint URL |
-| Panel: **Sync key missing** | Paste key into Configuration → RuneProgress |
-| Bank says `Not captured yet` | Open your bank once in-game, wait a few seconds |
-| Loot page empty on a real profile | Enable RuneLite's Loot Tracker, kill a monster; or press Sync now. Existing RuneLite loot history is imported automatically on first sync |
-| Collection Log still empty | Open the Collection Log in-game once after logging in; check the log for `RuneProgress:` lines |
-| Sync fails with validation message | Check the server log `data/server.log`; update the game data (`npm run export:game-data`) if a new quest/diary/page was added in-game |
-| Plugin did not load on mobile | Confirm the jar is in the RuneLite `plugins` folder, restart the client; a new plugin must be enabled once if disabled |
+| Panel: **Could not start** | Another process is using the port. Change **Website port** in Configuration → RuneSync and restart RuneLite |
+| **Open RuneSync website** shows nothing | Wait a few seconds after enabling the plugin (Quarkus takes ~5–10 s to boot); check the panel shows **Running** |
+| Panel status: **Log in to sync** | Log in to the game; the plugin only captures data for a logged-in character |
+| Bank says **Not captured yet** | Open your bank once in-game and wait a few seconds (or press **Sync now**) |
+| Loot page empty on your profile | Enable RuneLite's Loot Tracker, kill something or press **Sync now**; existing RuneLite loot history is imported on the first sync |
+| Collection Log stays empty | Open the Collection Log in-game once after logging in |
+| Demo data missing | Delete `~/.runelite/runesync/db/` and restart RuneLite (the database is reseeded) |
+| Old `runeprogress.jar` still loaded | RuneSync replaces the old plugin; delete `runeprogress.jar` from RuneLite's plugins folder and restart if both appear |
 
-Log lines to look for in RuneLite's `latestlog.txt`:
+RuneLite log lines to look for (`latestlog.txt`):
 
 ```
-RuneProgress: started (endpoint http://127.0.0.1:8765)
-RuneProgress: synced Bakerisbeter (2 new activities · 1 loot drop)
-RuneProgress: stopped
+RuneSync: started (website http://127.0.0.1:8765)
+RuneSync: synced Bakerisbeter (2 new activities · 1 loot drop)
+RuneSync: stopped
 ```
-
-## 8. What requires internet
-
-- The plugin itself talks only to your local server. Item names/prices it attaches as fallbacks come from RuneLite's own item cache.
-- The server refreshes GE prices from the OSRS Wiki when online; the website remains fully usable offline with the bundled snapshot.
-- Icons for items outside the collection-log atlas are fetched by the **server** from RuneProfile's item icon CDN on first view and cached under `data/item-icons/`.
