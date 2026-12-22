@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <script>window.__RUNESYNC_BASE__="/runesync";</script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0c0b0a">
+  <meta name="description" content="RuneSync — a local-first Old School RuneScape progress tracker with RuneLite sync.">
+  <title>RuneSync</title>
+  <link rel="icon" type="image/svg+xml" href="/runesync/assets/favicon.svg">
+  <link rel="preload" href="/runesync/assets/fonts/runescape.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="preload" href="/runesync/assets/fonts/runescape-bold.woff2" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="/runesync/css/base.css">
+  <link rel="stylesheet" href="/runesync/css/profile.css">
+  <link rel="stylesheet" href="/runesync/css/home.css">
+  <link rel="stylesheet" href="/runesync/css/tracker.css">
+</head>
+<body>
+  <a class="skip-link" href="#main">Skip to content</a>
+  <div id="app" class="app-shell">
+    <div class="boot-screen" role="status" aria-live="polite">
+      <img src="/runesync/assets/logo.svg" width="56" height="56" alt="">
+      <span class="boot-title">RuneSync</span>
+      <span class="boot-sub">Loading your local tracker…</span>
+    </div>
+  </div>
+  <div id="overlay-root"></div>
+  <div id="tooltip-root" class="tooltip-root" role="tooltip" hidden></div>
+  <div id="toast-root" class="toast-root" aria-live="polite" aria-atomic="false"></div>
+  <noscript>
+    <div class="noscript-card">RuneSync needs JavaScript enabled to display profiles.</div>
+  </noscript>
+  <script src="/runesync/static-shim.js"></script>
+  <script type="module" src="/runesync/js/app.js"></script>
+</body>
+</html>
