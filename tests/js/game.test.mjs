@@ -27,7 +27,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..")
 const readJson = (rel) => JSON.parse(fs.readFileSync(path.join(root, rel), "utf8"));
 const game = readJson("web/data/game.json");
 const baker = readJson("seed/bakerisbeter.json");
-const demo = readJson("seed/demo.json");
+const sample = readJson("tests/fixtures/rich-profile.json");
 const icons = {
   skillsIcons: readJson("web/data/icons/skills-icons.json"),
   skillIconsLarge: readJson("web/data/icons/skill-icons-large.json"),
@@ -72,8 +72,8 @@ test("combat achievement decoding and progress for Bakerisbeter", () => {
   assert.equal(progress.bosses.length, 71);
 });
 
-test("combat achievement progress for Demo", () => {
-  const progress = computeCaProgress(demo, game);
+test("combat achievement progress for a complete profile", () => {
+  const progress = computeCaProgress(sample, game);
   assert.equal(progress.completedCount, 604);
   assert.equal(progress.totalTasks, 655);
   assert.equal(progress.totalPoints, 2439);
@@ -95,22 +95,22 @@ test("GIM exemption and unsigned varp handling", () => {
 test("collection log counts, ranking, icons and counters", () => {
   const index = getClogIndex(game);
   const sire = findClogPage(game, "Abyssal Sire");
-  const demoItems = new Map(demo.items.map((item) => [item.id, item]));
-  const counts = pageClogCount(sire, demoItems);
+  const sampleItems = new Map(sample.items.map((item) => [item.id, item]));
+  const counts = pageClogCount(sire, sampleItems);
   assert.deepEqual(counts, { obtained: 1, total: 9, isComplete: false, isEmpty: false });
   const bakerItems = new Map(baker.items.map((item) => [item.id, item]));
   assert.deepEqual(pageClogCount(sire, bakerItems), { obtained: 0, total: 9, isComplete: false, isEmpty: true });
   assert.equal(clogCompletion(sire, bakerItems).obtained, 0);
 
-  const demoProfile = { killCounts: { "abyssal sire": 143, "zulrah": 509 }, personalBests: { "zulrah": 58.4 } };
+  const sampleProfile = { killCounts: { "abyssal sire": 143, "zulrah": 509 }, personalBests: { "zulrah": 58.4 } };
   assert.deepEqual(
-    pageCounters(sire, demoProfile).map((counter) => [counter.label, counter.display]),
+    pageCounters(sire, sampleProfile).map((counter) => [counter.label, counter.display]),
     [["Abyssal Sire kills", "143"]],
   );
   assert.equal(pageCounters(sire, baker).at(0).display, "?");
-  assert.equal(counterValue({ type: "pb", keys: ["zulrah"] }, demoProfile), 58.4);
+  assert.equal(counterValue({ type: "pb", keys: ["zulrah"] }, sampleProfile), 58.4);
   const zulrah = findClogPage(game, "Zulrah");
-  const zulrahCounters = pageCounters(zulrah, demoProfile);
+  const zulrahCounters = pageCounters(zulrah, sampleProfile);
   assert.equal(zulrahCounters[0].display, "509");
   assert.equal(zulrahCounters.find((counter) => counter.type === "pb").display, "58.4s");
 
@@ -124,7 +124,7 @@ test("collection log counts, ranking, icons and counters", () => {
   assert.equal(itemName(game, 999999), "Item #999999");
   assert.equal(itemWikiUrl("Abyssal whip"), "https://oldschool.runescape.wiki/w/Abyssal_whip");
   assert.equal(officialHiscoresUrl("Bakerisbeter", { key: "normal" }).includes("hiscore_oldschool/hiscorepersonal"), true);
-  assert.equal(officialHiscoresUrl("Demo", { key: "ironman" }).includes("hiscore_oldschool_ironman"), true);
+  assert.equal(officialHiscoresUrl("Adventurer", { key: "ironman" }).includes("hiscore_oldschool_ironman"), true);
   assert.equal(index.allPages.length, 126);
 });
 

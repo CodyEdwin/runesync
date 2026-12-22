@@ -1,8 +1,9 @@
 #!/usr/bin/env node
 // Builds the static GitHub Pages site for RuneSync into --out (default: pages-dist).
-// It bakes the seeded profiles from a temporary RuneSync server instance into static JSON,
-// copies the real website with a /runesync/ base path, and adds a small fetch/history shim
-// so the full board, Loot Tracker, Bank and XP Tracker work read-only on GitHub Pages.
+// It bakes the real seeded Bakerisbeter profile from a temporary RuneSync server instance into
+// static JSON, copies the real website with a /runesync/ base path, and adds a small
+// fetch/history shim so the profile board, Loot Tracker, Bank and XP Tracker work read-only on
+// GitHub Pages. No synthetic profile is included.
 //
 //   node scripts/build_pages.mjs [--out pages-dist] [--base /runesync] [--jar plugin/build/runesync.jar]
 //
@@ -25,8 +26,8 @@ function arg(name, fallback) {
 const OUT = path.resolve(ROOT, arg("out", "pages-dist"));
 const BASE = arg("base", "/runesync").replace(/\/+$/, "");
 const JAR = path.resolve(ROOT, arg("jar", "plugin/build/runesync.jar"));
-const PROJECTS = ["demo", "bakerisbeter"];
-const PROJECT_NAMES = { demo: "Demo", bakerisbeter: "Bakerisbeter" };
+const PROJECTS = ["bakerisbeter"];
+const PROJECT_NAMES = { bakerisbeter: "Bakerisbeter" };
 
 function freePort() {
   return new Promise((resolve, reject) => {
@@ -128,7 +129,7 @@ const SHIM = `/* RuneSync static GitHub Pages shim: serves baked API data and ap
         return reply({ profiles: filterProfiles(await load("profiles"), q.get("q"), q.get("limit")) });
       }
       var m = rel.match(/^\\/profiles\\/([^/]+)(?:\\/(activities|hiscores|loot|bank|xp))?$/);
-      if (!m) return reply({ error: "Not available in the static demo", code: "static_demo" }, 404);
+      if (!m) return reply({ error: "Not available in the static snapshot", code: "static_snapshot" }, 404);
       var who = decodeURIComponent(m[1]).toLowerCase();
       var sub = m[2] || "profile";
       if (sub === "profile") {
@@ -167,9 +168,9 @@ const SHIM = `/* RuneSync static GitHub Pages shim: serves baked API data and ap
         data.selected = selected;
         return reply(data);
       }
-      return reply({ error: "Not available in the static demo", code: "static_demo" }, 404);
+      return reply({ error: "Not available in the static snapshot", code: "static_snapshot" }, 404);
     } catch (e) {
-      return reply({ error: "Static demo data is unavailable (" + (e && e.message) + ")", code: "static_demo" }, 503);
+      return reply({ error: "Static snapshot data is unavailable (" + (e && e.message) + ")", code: "static_snapshot" }, 503);
     }
   };
   function fixUrl(url) {
@@ -186,7 +187,7 @@ const SHIM = `/* RuneSync static GitHub Pages shim: serves baked API data and ap
     a.href = "https://github.com/CodyEdwin/runesync";
     a.target = "_blank";
     a.rel = "noopener";
-    a.textContent = "Static GitHub Pages demo · read-only snapshot · Get RuneSync for RuneLite →";
+    a.textContent = "Static GitHub Pages snapshot · read-only · Get RuneSync for RuneLite →";
     a.style.cssText = "position:fixed;left:50%;bottom:10px;transform:translateX(-50%);z-index:9999;background:rgba(20,16,12,.92);color:#ffb04a;border:1px solid #6b4a1d;border-radius:999px;padding:7px 14px;font:600 11px/1.3 system-ui,sans-serif;text-decoration:none;box-shadow:0 6px 18px rgba(0,0,0,.45);white-space:nowrap;max-width:94vw;overflow:hidden;text-overflow:ellipsis;";
     document.body.appendChild(a);
   }
@@ -246,13 +247,13 @@ async function main() {
 
     // Health / setup / prices / profile summaries
     const health = await getJson("/api/health");
-    write("health", { ...health, version: "2.0.0-demo", database: "static-demo" });
+    write("health", { ...health, version: "2.1.0-static", database: "static-snapshot" });
     const setup = await getJson("/api/setup");
     const jarBytes = fs.statSync(JAR).size;
     write("setup", {
-      service: "RuneSync", version: "2.0.0", endpoint: base, syncUrl: base + "/api/sync", manifestUrl: base + "/api/manifest",
-      apiHeader: "X-API-Key", apiKey: null, apiKeyHint: null, apiKeySource: "static GitHub Pages demo (no sync key)",
-      plugin: { version: "2.0.0", available: true, url: `${BASE}/api/plugin/runesync.jar`, sha256: setup.plugin.sha256, size: jarBytes, defaultEndpoint: "http://127.0.0.1:8765" },
+      service: "RuneSync", version: "2.1.0", endpoint: base, syncUrl: base + "/api/sync", manifestUrl: base + "/api/manifest",
+      apiHeader: "X-API-Key", apiKey: null, apiKeyHint: null, apiKeySource: "static GitHub Pages snapshot (no sync key)",
+      plugin: { version: "2.1.0", available: true, url: `${BASE}/api/plugin/runesync.jar`, sha256: setup.plugin.sha256, size: jarBytes, defaultEndpoint: "http://127.0.0.1:8765" },
       listen: { host: "127.0.0.1", port: 8765, loopbackOnly: true }, recentSyncs: [], serverTime: setup.serverTime,
     });
     write("prices", (await getJson("/api/prices")).prices);
@@ -289,7 +290,7 @@ async function main() {
         icons++;
       }
     }
-    // Plugin jar download inside the static demo
+    // Plugin jar download inside the static snapshot
     fs.mkdirSync(path.join(OUT, "api", "plugin"), { recursive: true });
     fs.copyFileSync(JAR, path.join(OUT, "api", "plugin", "runesync.jar"));
     fs.writeFileSync(path.join(OUT, "api", "plugin", "runesync.jar.sha256"), setup.plugin.sha256 + "\n");

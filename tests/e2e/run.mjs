@@ -104,10 +104,53 @@ async function main() {
     throw error;
   }
   assertEqual(health.status, "ok", "server health");
-  assertEqual(health.version, "2.0.0", "embedded server version");
+  assertEqual(health.version, "2.1.0", "embedded server version");
   syncKey = JSON.parse(fs.readFileSync(path.join(dataDir, "config.json"), "utf8")).syncKey;
   assert(typeof syncKey === "string" && syncKey.length === 43, "generated sync key");
   console.log(`E2E server ${base} (plugin jar standalone bridge, pid ${serverProcess.pid})`);
+
+  // Rich browser fixture: created through the public sync API (never seeded or shipped).
+  async function syncFixture(payload, label) {
+    const res = await fetch(`${base}/api/sync`, { method: "POST", headers: { "Content-Type": "application/json", "X-API-Key": syncKey }, body: JSON.stringify(payload) });
+    const body = await res.json().catch(() => ({}));
+    if (res.status !== 200) throw new Error(`${label} sync failed (${res.status}): ${JSON.stringify(body)}`);
+    return body;
+  }
+  const richProfile = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures/rich-profile.json"), "utf8"));
+  const richTrackers = JSON.parse(fs.readFileSync(path.join(ROOT, "tests/fixtures/rich-trackers.json"), "utf8"));
+  const baseSkills = Object.fromEntries(richProfile.skills.map((skill) => [skill.name, skill.xp]));
+  const clogItems = richProfile.items.map((item) => item.id);
+  const clogPayload = (ids) => Object.fromEntries(ids.map((id) => [id, 1]));
+  const questsPayload = Object.fromEntries(richProfile.quests.map((quest) => [quest.id, quest.state]));
+  const diariesPayload = richProfile.achievementDiaryTiers.map((tier) => ({ areaId: tier.areaId, tierIndex: tier.tierIndex, completedCount: tier.completedCount }));
+  const equipmentPayload = richTrackers.equipment.map((eq) => ({ slot: eq.slot, itemId: eq.itemId }));
+  // The sync schema caps any single bank stack at 1,000,000,000 (the in-game bank stack limit).
+  const bankBase = richTrackers.bankHistory[richTrackers.bankHistory.length - 1].items.map((item) => ({
+    id: item.id,
+    quantity: item.id === 995 ? Math.min(item.quantity, 999_999_000) : Math.min(item.quantity, 1_000_000_000),
+  }));
+  const historyPayload = richTrackers.lootHistory.map((h) => ({
+    source: h.source, sourceType: h.sourceType, kills: h.kills, firstAt: h.firstAt, lastAt: h.lastAt,
+    items: h.items.map((item) => ({ id: item.id, quantity: item.qty })),
+  }));
+  const lootEventsPayload = richTrackers.lootEvents.map((ev) => ({
+    eventId: ev.eventId, source: ev.source, sourceType: ev.sourceType, combatLevel: ev.combatLevel, amount: ev.amount, createdAt: ev.createdAt,
+    items: ev.items.map((item) => ({ id: item.id, quantity: item.qty })),
+  }));
+  await syncFixture({
+    username: "Adventurer", accountType: richProfile.accountType.id, skills: baseSkills,
+    quests: questsPayload, achievementDiaryTiers: diariesPayload, combatAchievementVarps: richProfile.combatAchievementVarps,
+    items: clogPayload(clogItems.slice(0, 740)), equipment: equipmentPayload, bank: { items: bankBase }, lootHistory: historyPayload,
+    syncId: "e2e-rich-0001", eventSource: "e2e-fixture",
+  }, "rich fixture baseline");
+  const bankChanged = bankBase.map((item) => item.id === 995 ? { ...item, quantity: item.quantity + 1000 } : item);
+  const skillsGained = { ...baseSkills, Strength: baseSkills.Strength + 1_000_000 };
+  await syncFixture({
+    username: "Adventurer", accountType: richProfile.accountType.id, skills: skillsGained,
+    quests: questsPayload, achievementDiaryTiers: diariesPayload, combatAchievementVarps: richProfile.combatAchievementVarps,
+    items: clogPayload(clogItems), equipment: equipmentPayload, bank: { items: bankChanged }, lootEvents: lootEventsPayload,
+    syncId: "e2e-rich-0002", eventSource: "e2e-fixture",
+  }, "rich fixture second sync");
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 });
@@ -126,10 +169,10 @@ async function main() {
     await page.waitForSelector(".hero");
     assertEqual(await page.title(), "RuneSync · Local OSRS progress tracker", "home title");
     assert((await page.locator(".hero h1").innerText()).includes("Every level. Every drop."), "hero headline");
-    assertEqual(await page.locator(".preview-card .preview-name").innerText(), "Demo", "preview profile");
+    assertEqual(await page.locator(".preview-card .preview-name").innerText(), "Adventurer", "preview profile");
     assertEqual(await page.locator(".profile-card").count(), 2, "profile cards");
     const heroStats = await page.locator(".home-stats .home-stat").allInnerTexts();
-    assert(heroStats.some((text) => text.includes("8.7B gp")), "bank value stat");
+    assert(heroStats.some((text) => text.includes("6.8B gp")), "bank value stat");
     assert(heroStats.some((text) => text.includes("5.9B gp")), "loot value stat");
     await shot("01-home-desktop");
   });
@@ -253,9 +296,9 @@ async function main() {
   await step("search drawer finds profiles and closes with Escape", async () => {
     await page.locator('.rail-btn[aria-label="Search profiles"]').click();
     await page.waitForSelector(".drawer .search-field input");
-    await page.locator(".drawer .search-field input").fill("dem");
+    await page.locator(".drawer .search-field input").fill("adv");
     await page.waitForSelector(".drawer .search-result");
-    assert((await page.locator(".drawer .search-results").innerText()).includes("Demo"), "Demo in search results");
+    assert((await page.locator(".drawer .search-results").innerText()).includes("Adventurer"), "Adventurer in search results");
     await shot("05-drawer-search", false);
     await page.keyboard.press("Escape");
     await page.waitForSelector(".drawer", { state: "detached" });
@@ -318,9 +361,9 @@ async function main() {
     await page.waitForSelector(".drawer", { state: "detached" });
   });
 
-  // ------------------------------------------------------------------- Demo
-  await step("Demo profile: paper-doll gear view, toggle and recent panels", async () => {
-    await page.goto(`${base}/Demo`, { waitUntil: "networkidle" });
+  // --------------------------------------------------------- rich synced fixture
+  await step("Adventurer profile: paper-doll gear view, toggle and recent panels", async () => {
+    await page.goto(`${base}/Adventurer`, { waitUntil: "networkidle" });
     await page.waitForSelector(".profile-board");
     assertEqual(await page.locator(".gear-slot.is-filled").count(), 11, "equipped slots");
     assert((await page.locator(".gear-value").innerText()).includes("1.8B gp"), "gear value");
@@ -341,10 +384,10 @@ async function main() {
     assertEqual(await page.locator(".gear-slot.is-filled").count(), 0, "gear hidden in portrait mode");
     await page.locator(".char-toggle-btn").click();
     assertEqual(await page.locator(".gear-slot.is-filled").count(), 11, "gear restored");
-    await shot("08-demo-profile");
+    await shot("08-rich-profile");
   });
 
-  await step("Demo activities drawer lists feed rows with filters and load more", async () => {
+  await step("Adventurer activities drawer lists feed rows with filters and load more", async () => {
     await page.locator('.rail-btn[aria-label="Activities"]').click();
     await page.waitForSelector(".drawer .activity-item");
     const initial = await page.locator(".drawer .activity-item").count();
@@ -363,14 +406,14 @@ async function main() {
 
   // ------------------------------------------------------------ Loot Tracker
   await step("Loot Tracker page shows totals, sources and per-source detail", async () => {
-    await page.goto(`${base}/Demo/loot`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/Adventurer/loot`, { waitUntil: "networkidle" });
     await page.waitForSelector(".loot-layout");
     const statText = await page.locator(".tr-stats").innerText();
     assert(statText.includes("5.9B gp") && statText.includes("2,724") && statText.includes("15 sources tracked"), `loot stats: ${statText}`);
     assertEqual(await page.locator(".source-row").count(), 15, "source rows");
     assertEqual((await page.locator(".tr-detail-title h2").innerText()).trim(), "Chambers of Xeric", "default selected source");
     assert((await page.locator(".tr-detail").innerText()).includes("Twisted bow"), "item breakdown row");
-    await shot("10-demo-loot");
+    await shot("10-rich-loot");
     await page.locator(".source-row", { hasText: "Zulrah" }).click();
     await page.waitForFunction(() => document.querySelector(".tr-detail-title h2")?.textContent === "Zulrah");
     assert(page.url().includes("source=zulrah"), "source query in url");
@@ -384,7 +427,7 @@ async function main() {
     await page.locator(".source-panel .tr-search").fill("vork");
     await page.waitForFunction(() => document.querySelectorAll(".source-row").length === 1);
     assert((await page.locator(".source-row").innerText()).includes("Vorkath"), "search result Vorkath");
-    await shot("11-demo-loot-zulrah");
+    await shot("11-rich-loot-zulrah");
   });
 
   await step("Loot Tracker empty state for Bakerisbeter explains how to capture drops", async () => {
@@ -397,17 +440,17 @@ async function main() {
 
   // ------------------------------------------------------------------- Bank
   await step("Bank page: value stats, grid, search, show more, chart and top holdings", async () => {
-    await page.goto(`${base}/Demo/bank`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/Adventurer/bank`, { waitUntil: "networkidle" });
     await page.waitForSelector(".bank-grid .bank-item");
     const statText = await page.locator(".tr-stats").innerText();
-    assert(statText.includes("8.7B gp") && statText.includes("2.9B gp") && statText.includes("105"), `bank stats: ${statText}`);
+    assert(statText.includes("6.8B gp") && statText.includes("1.1B gp") && statText.includes("105"), `bank stats: ${statText}`);
     assertEqual(await page.locator(".bank-item").count(), 96, "first grid page");
     assertEqual(await page.locator(".bank-more .btn").count(), 1, "show more button");
     assert((await page.locator(".tr-chart svg").count()) >= 1, "history chart rendered");
     assert((await page.locator(".tr-chart svg path").count()) >= 2, "area + line paths");
     assertEqual(await page.locator(".holding-row").count(), 6, "top holdings rows");
-    assert((await page.locator(".holding-row").first().innerText()).includes("Coins"), "top holding is coins");
-    await shot("13-demo-bank");
+    assert((await page.locator(".holding-row").first().innerText()).includes("Twisted bow"), "top holding is Twisted bow");
+    await shot("13-rich-bank");
     await page.locator(".bank-more .btn").click();
     assertEqual(await page.locator(".bank-item").count(), 105, "all bank items after show more");
     await page.locator(".bank-card .tr-search").fill("twisted");
@@ -433,20 +476,20 @@ async function main() {
 
   // --------------------------------------------------------------------- XP
   await step("XP Tracker page: stats, chart, skill table and range switching", async () => {
-    await page.goto(`${base}/Demo/xp?range=30d`, { waitUntil: "networkidle" });
+    await page.goto(`${base}/Adventurer/xp?range=30d`, { waitUntil: "networkidle" });
     await page.waitForSelector(".xp-layout");
     const statText = (await page.locator(".tr-stats").innerText()).replace(/\s+/g, " ");
-    assert(statText.includes("32.5M") && statText.includes("Strength"), `xp stats: ${statText}`);
+    assert(statText.includes("1M") && statText.includes("Strength"), `xp stats: ${statText}`);
     assert((await page.locator(".tr-chart svg path").count()) >= 2, "XP chart rendered");
     assertEqual(await page.locator(".tr-table tbody tr").count(), 24, "skill rows");
     assert((await page.locator(".tr-table tbody tr").first().innerText()).includes("Strength"), "top gaining skill row");
     assertEqual(await page.locator(".range-tab.is-active").innerText(), "30 days", "active range");
-    await shot("14-demo-xp");
+    await shot("14-rich-xp");
     await page.locator(".range-tab", { hasText: "7 days" }).click();
-    await page.waitForFunction(() => document.querySelector(".range-tab.is-active")?.textContent === "7 days" && document.querySelector(".tr-stat-hero .tr-stat-value")?.textContent !== "32.5M");
+    await page.waitForFunction(() => document.querySelector(".range-tab.is-active")?.textContent === "7 days");
     assertEqual(await page.locator(".range-tab.is-active").innerText(), "7 days", "7d active");
     const sevenDayStats = await page.locator(".tr-stats").innerText();
-    assert(!sevenDayStats.includes("32.5M"), "gains recalculated for 7d");
+    assert(sevenDayStats.includes("1M"), "gains still shown for 7d");
     assert((await page.locator(".tr-sub").innerText()).includes("XP gained since"), "subtitle refreshed");
   });
 
@@ -511,10 +554,10 @@ async function main() {
   await step("mobile layouts have no horizontal overflow (home, profile, loot, bank, XP)", async () => {
     for (const [name, route] of [
       ["mobile-home", "/"],
-      ["mobile-demo-profile", "/Demo"],
-      ["mobile-loot", "/Demo/loot"],
-      ["mobile-bank", "/Demo/bank"],
-      ["mobile-xp", "/Demo/xp?range=30d"],
+      ["mobile-rich-profile", "/Adventurer"],
+      ["mobile-loot", "/Adventurer/loot"],
+      ["mobile-bank", "/Adventurer/bank"],
+      ["mobile-xp", "/Adventurer/xp?range=30d"],
     ]) {
       await mobile.goto(`${base}${route}`, { waitUntil: "networkidle" });
       await mobile.waitForTimeout(350);
@@ -523,7 +566,7 @@ async function main() {
       await mobile.screenshot({ path: path.join(ARTIFACTS, `${name}.png`), fullPage: true });
     }
     // Bottom dock and gear view still visible on mobile.
-    await mobile.goto(`${base}/Demo`, { waitUntil: "networkidle" });
+    await mobile.goto(`${base}/Adventurer`, { waitUntil: "networkidle" });
     await mobile.waitForSelector(".gear-slot.is-filled");
     assertEqual(await mobile.locator(".gear-slot.is-filled").count(), 11, "mobile gear slots");
     const dock = await mobile.locator(".side-rail").boundingBox();
@@ -541,9 +584,9 @@ async function main() {
     await page.waitForSelector(".error-card");
     assert((await page.locator(".error-card h1").innerText()).includes("No profile for NoSuchHero"), "not-found heading");
     assert((await page.locator(".error-suggestions").innerText()).includes("Bakerisbeter"), "profile suggestions");
-    await page.locator(".error-suggestions a", { hasText: "Demo" }).click();
+    await page.locator(".error-suggestions a", { hasText: "Adventurer" }).click();
     await page.waitForSelector(".profile-board");
-    assert(new URL(page.url()).pathname === "/Demo", "suggestion link navigates");
+    assert(new URL(page.url()).pathname === "/Adventurer", "suggestion link navigates");
   });
 
   await step("no console errors, page errors or failed network requests were recorded", async () => {

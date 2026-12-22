@@ -250,11 +250,13 @@ public final class RuneSyncContractTest
 			eq(200, health.status, "health status");
 			JsonObject h = obj(health.body);
 			eq("ok", h.get("status").getAsString(), "health ok");
-			eq("2.0.0", h.get("version").getAsString(), "server version");
-			eq(2, h.get("profiles").getAsInt(), "two seeded profiles");
+			eq("2.1.0", h.get("version").getAsString(), "server version");
+			eq(1, h.get("profiles").getAsInt(), "one seeded profile (Bakerisbeter only)");
 
 			Resp profiles = get(base + "/api/profiles");
-			eq(2, obj(profiles.body).get("count").getAsInt(), "profiles listing");
+			eq(1, obj(profiles.body).get("count").getAsInt(), "profiles listing");
+			check(!profiles.body.contains("Demo"), "no synthetic Demo profile seeded");
+			eq(404, get(base + "/api/profiles/Demo").status, "Demo profile removed");
 			Resp baker = get(base + "/api/profiles/Bakerisbeter");
 			eq(200, baker.status, "Bakerisbeter profile 200");
 			JsonObject bakerProfile = obj(baker.body);
@@ -268,33 +270,6 @@ public final class RuneSyncContractTest
 			eq(0L, bs.get("lootSources").getAsLong(), "Bakerisbeter has no invented loot");
 			eq(48, bakerProfile.getAsJsonArray("achievementDiaryTiers").size(), "Bakerisbeter diary tiers");
 
-			JsonObject demo = obj(get(base + "/api/profiles/Demo").body);
-			JsonObject ds = demo.getAsJsonObject("summary");
-			eq(2376L, ds.get("totalLevel").getAsLong(), "Demo total level");
-			eq(15L, ds.get("lootSources").getAsLong(), "Demo loot sources");
-			eq(2724L, ds.get("lootKills").getAsLong(), "Demo loot kills");
-			eq(105L, ds.get("bankUniqueItems").getAsLong(), "Demo bank items");
-			check(ds.get("bankValue").getAsLong() > 8_000_000_000L, "Demo bank value");
-			eq(750L, ds.get("clogObtained").getAsLong(), "Demo clog obtained");
-			int filled = 0;
-			for (JsonElement e : demo.getAsJsonArray("equipment"))
-			{
-				if (!e.getAsJsonObject().get("itemId").isJsonNull())
-				{
-					filled++;
-				}
-			}
-			eq(11, filled, "Demo worn equipment slots");
-
-			JsonObject loot = obj(get(base + "/api/profiles/Demo/loot").body);
-			eq(15, loot.getAsJsonArray("sources").size(), "Demo loot sources list");
-			eq(15, loot.getAsJsonObject("totals").get("sources").getAsInt(), "Demo loot totals sources");
-			check(obj(get(base + "/api/profiles/Demo/bank").body).getAsJsonArray("history").size() == 16, "Demo bank history");
-			JsonObject xp = obj(get(base + "/api/profiles/Demo/xp?range=30d").body);
-			check(xp.get("hasHistory").getAsBoolean(), "Demo XP history");
-			eq(24, xp.getAsJsonArray("skills").size(), "Demo XP skill rows");
-			check(xp.getAsJsonObject("gains").get("totalXp").getAsLong() > 30_000_000L, "Demo 30d XP gains");
-			eq(24, obj(get(base + "/api/profiles/Demo/hiscores").body).getAsJsonArray("skills").size(), "hiscores skills");
 			eq(1, obj(get(base + "/api/search?q=bak").body).getAsJsonArray("profiles").size(), "profile search");
 
 			// ------------------------------------------------------------ manifest + static
@@ -312,7 +287,7 @@ public final class RuneSyncContractTest
 			check(csp != null && csp.contains("default-src 'self'") && csp.contains("script-src 'self'"), "index CSP");
 			eq("DENY", header(index, "x-frame-options"), "x-frame-options");
 			eq(200, get(base + "/Bakerisbeter").status, "SPA fallback profile route");
-			eq(200, get(base + "/Demo/loot").status, "SPA fallback loot route");
+			eq(200, get(base + "/ContractTest/loot").status, "SPA fallback loot route");
 			Resp appJs = get(base + "/js/app.js");
 			eq(200, appJs.status, "static js");
 			check(header(appJs, "content-type").startsWith("text/javascript"), "js content type");
@@ -439,11 +414,30 @@ public final class RuneSyncContractTest
 			eq(200, siteProfile.status, "synced profile SPA route 200");
 			check(siteProfile.body.contains("RuneSync"), "SPA shell for synced profile");
 
-			// ------------------------------------------------------------ stop does not exit the JVM
+			// ------------------------------------------------------------ stop/start + no System.exit
 			stop.invoke(null);
 			eq(Boolean.FALSE, isRunning.invoke(null), "server reports stopped");
 			Thread.sleep(300);
 			check(true, "JVM still alive after embedded Quarkus shutdown (no System.exit)");
+			try
+			{
+				eq(false, portAccepts(port), "stopped server releases its port");
+				Object okAgain = start.invoke(null, port, dataDir, false);
+				eq(Boolean.TRUE, okAgain, "embedded app starts again in the same plugin");
+				Resp healthAgain = get(base + "/api/health");
+				eq(200, healthAgain.status, "health after restart");
+				eq(2, obj(healthAgain.body).get("profiles").getAsInt(), "Bakerisbeter + synced profile present after restart");
+				eq(200, get(base + "/api/profiles/Bakerisbeter").status, "seeded profile still present after restart");
+				eq(200, get(base + "/api/profiles/ContractTest").status, "synced profile still present after stop/start");
+				stop.invoke(null);
+				eq(Boolean.FALSE, isRunning.invoke(null), "server stopped again");
+				Thread.sleep(300);
+				eq(false, portAccepts(port), "port released after second stop");
+			}
+			catch (Exception restartError)
+			{
+				throw new AssertionError("stop/start cycle failed", restartError);
+			}
 		}
 		finally
 		{
@@ -477,6 +471,19 @@ public final class RuneSyncContractTest
 		}
 		eq(0, child.exitValue(), "second process restart check");
 		check(out.contains("CHILD OK"), "profile, loot, bank, XP and sync log persisted across process restart");
+	}
+
+	private static boolean portAccepts(int port)
+	{
+		try (Socket socket = new Socket())
+		{
+			socket.connect(new InetSocketAddress("127.0.0.1", port), 250);
+			return true;
+		}
+		catch (Exception e)
+		{
+			return false;
+		}
 	}
 
 	private static String header(Resp resp, String name)

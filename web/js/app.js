@@ -73,7 +73,7 @@ async function handleRoute(route) {
       const data = await api.getProfiles("");
       if (token !== state.token) return;
       state.profiles = data.profiles || [];
-      const previewSummary = state.profiles.find((p) => p.username === "Demo") || state.profiles[0] || null;
+      const previewSummary = state.profiles[0] || null;
       let previewProfile = null;
       if (previewSummary) {
         try {

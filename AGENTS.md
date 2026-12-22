@@ -11,7 +11,7 @@ Guidance for AI coding agents working in this repository.
   - `plugin/src/plugin/java/net/runelite/client/plugins/runesync/` — RuneLite plugin classes (`RuneSyncPlugin`, `RuneSyncPanel`, `RuneSyncConfig`, `PendingStore`, `LootHistoryImporter`, `ManifestParser`, `SyncResponse`, `RuneSyncBridge`), compiled separately against the RuneLite jar only and packaged as the outer plugin jar together with a nested `runesync-app.jar`. **RuneLite APIs use `javax.inject` / RuneLite classes — keep them out of `src/main/java`. The outer jar must contain only classes that load under RuneLite's sideloaded PluginClassLoader scan (it loads every class and aborts on any failure), so never put Quarkus/dependency classes at the top level of the outer jar.**
   - `plugin/pom.xml`, `plugin/build.sh`, `plugin/dist/runesync.jar` (+ `.sha256`) = committed release snapshot.
 - `web/` — dependency-free ES-module SPA, bundled into the plugin jar (`runesync/web/`). **No build step.**
-- `seed/` — `bakerisbeter.json` (real public snapshot), `demo.json` + `demo_trackers.json` (synthetic showcase), `prices.json` (OSRS Wiki snapshot), `icons/`. Bundled into the jar as `runesync/seed/`.
+- `seed/` — `bakerisbeter.json` (real public snapshot, the only seeded profile), `prices.json` (OSRS Wiki snapshot), `icons/`. Bundled into the jar as `runesync/seed/`. Synthetic test-only fixtures live in `tests/fixtures/` and are never bundled or seeded.
 - `tests/` — Java (`tests/java`: logic + embedded contract), JavaScript (`tests/js`: `node:test`), Playwright E2E (`tests/e2e/run.mjs`).
 - `scripts/` — `test.sh`, `run-standalone.sh`, data import/dev helpers.
 
@@ -49,12 +49,12 @@ RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh
 ## Testing
 
 ```sh
-./scripts/test.sh          # plugin build -> Java logic (79 checks) -> embedded contract (114 checks) -> JS unit (11)
+./scripts/test.sh          # plugin build -> Java logic (85 checks) -> embedded contract (116 checks) -> JS unit (11)
 ./scripts/test.sh e2e      # plus Playwright E2E (26 checks) against the built plugin jar's website
 ```
 
 - `tests/java/.../RuneSyncLogicTest.java` — plugin helpers + server logic (XP, validation, progress, prices, pending queue, importer, manifest, panel rendering).
-- `tests/java/.../RuneSyncContractTest.java` — loads the built jar with RuneLite's real sideloaded `PluginClassLoader`, scans/loads every class and asserts `@PluginDescriptor(name="RuneSync")` is discoverable, boots the embedded Quarkus server through `RuneSyncBridge`, checks seeds/static/CSP/setup/Host guard/sync/auth/errors/loot/bank/XP/equipment/pagination, verifies `stop()` does not exit the JVM, and restarts in a child JVM process to verify persistence (120 checks).
+- `tests/java/.../RuneSyncContractTest.java` — loads the built jar with RuneLite's real sideloaded `PluginClassLoader`, scans/loads every class and asserts `@PluginDescriptor(name="RuneSync")` is discoverable, boots the embedded Quarkus server through `RuneSyncBridge`, checks seeds/static/CSP/setup/Host guard/sync/auth/errors/loot/bank/XP/equipment/pagination, verifies `stop()` does not exit the JVM, and restarts in a child JVM process to verify persistence (116 checks).
 - `tests/js/` — shared frontend pure logic (`web/js/xp.js`, `game.js`).
 - `tests/e2e/run.mjs` — spawns `java -Drunesync.port=… -Drunesync.data.dir=<tmp> -Drunesync.price.refresh=0 -jar plugin/build/runesync.jar` (the outer jar's `RuneSyncBridge` main) and drives Chromium; screenshots in `$E2E_ARTIFACTS` (default `<tmp>/runesync-e2e`).
 - Node 20+ is only for JS/E2E (`npm install` once; Playwright Chromium installed).
@@ -68,9 +68,10 @@ RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh
 - **Plugin jar layout**: `plugin/build/runesync.jar` = RuneLite plugin classes + nested `runesync-app.jar` resource (Quarkus uber-jar). `plugin/build.sh` builds both; the outer jar is what RuneLite loads (and what `plugin/dist/runesync.jar` snapshots).
 - **Embedded Quarkus**: never call Quarkus's default exit handler (`System.exit`); `RuneSyncServer` passes a custom `BiConsumer` to `Quarkus.run`. Starting the server must never block the RuneLite startup/EDT thread. Use the thread context classloader = plugin classloader when starting Quarkus.
 - **Plugin config binding**: `RuneSyncPlugin` must declare `@Provides RuneSyncConfig provideConfig(ConfigManager)` (RuneLite builds a child Guice injector with the plugin as a module; injected config interfaces need an explicit provider or plugin startup fails with "No implementation for RuneSyncConfig was bound").
+- **Server control**: the sidebar panel can stop/start the embedded Quarkus server. Stopping sets the `server-stopped` marker in the data dir (remembered across restarts), stops auto-sync, and releases the port; starting removes the marker and calls `RuneSyncBridge.start` again, which reloads `runesync-app.jar` in a fresh `URLClassLoader` (Quarkus cannot restart in the same classloader). Never create a synthetic/default showcase profile; only Bakerisbeter is seeded and legacy seeded Demo rows are deleted on startup.
 - **Plugin / hot-load constraints (RuneLite Mobile 1.13.9)**: no `@Subscribe` (manual `eventBus.register(Class, consumer, 0)` in `startUp()`, unregister in `shutDown()`); no `net.runelite.api.gameval.*`; client APIs only on the client thread; network/disk/bridge work on the plugin's daemon scheduler; all panel mutations via `SwingUtilities.invokeLater`; Java 17 bytecode; never auto-login or touch account credentials.
 - **Pricing/icons**: offline-first — the bundled snapshot in `seed/prices.json` and icons in `seed/icons/` must keep working without network; unknown item icons are fetched only by the server and cached.
-- **Data**: `web/data/game.json` and icon maps are generated from RuneProfile's open-source data. Regenerate with `npm run export:game-data -- --source /path/to/runeprofile`; do not hand-edit the generated file. `seed/demo_trackers.json` is generated by `scripts/dev/build_demo_trackers.py`.
+- **Data**: `web/data/game.json` and icon maps are generated from RuneProfile's open-source data. Regenerate with `npm run export:game-data -- --source /path/to/runeprofile`; do not hand-edit the generated file. `tests/fixtures/rich-*.json` are test-only fixtures; never bundle or seed them.
 
 ## Docs to keep current
 

@@ -772,6 +772,26 @@ public final class Database
 		});
 	}
 
+	/** Deletes a profile and all of its tracked data. Returns false when the profile does not exist. */
+	public synchronized boolean deleteProfile(String usernameKey)
+	{
+		return tx(conn ->
+		{
+			Map<String, Object> row = one(conn, "SELECT id FROM profiles WHERE username_key = ?", usernameKey);
+			if (row == null)
+			{
+				return false;
+			}
+			long id = J.lng(row, "id", 0);
+			for (String table : new String[]{"profile_items", "activities", "loot_history", "loot_events", "bank_items", "bank_snapshots", "xp_snapshots", "sync_log"})
+			{
+				update(conn, "DELETE FROM " + table + " WHERE profile_id = ?", id);
+			}
+			update(conn, "DELETE FROM profiles WHERE id = ?", id);
+			return true;
+		});
+	}
+
 	public synchronized void updateSyncLogResult(String syncId, String resultJson)
 	{
 		tx(conn ->

@@ -20,11 +20,11 @@ Source, releases and the prebuilt plugin jar live on GitHub: **[CodyEdwin/runesy
 ```
 RuneLite + RuneSync plugin jar (Java 17)
 ├─ RuneLite collectors (skills, quests, diaries, CA varps, clog, bank, gear, loot, KC/PB)
-├─ Sidebar panel  ──  website status · open site / setup / profile · Sync now · tracker state
+├─ Sidebar panel  ──  website status · start/stop server · open site / setup / profile · Sync now · tracker state
 └─ Embedded Quarkus 3.40.2 application
    ├─ REST API (/api/...)  +  static website (this repo's web/ folder)
    ├─ H2 embedded database in ~/.runelite/runesync/db/
-   ├─ bundled seeds (Bakerisbeter + Demo), offline GE price snapshot, item icons
+   ├─ bundled real Bakerisbeter seed, offline GE price snapshot, item icons
    └─ listens on http://127.0.0.1:8765 (configurable port)
 ```
 
@@ -41,26 +41,27 @@ Open **RuneSync** from RuneLite's plugin list to see the sidebar panel, then pre
 | **XP Tracker** `/<name>/xp` | Sync-based XP snapshots, gains for 24h / 7d / 30d / all time, XP per day, levels gained, top skill and total XP chart |
 | **Activity feed** | Level-up milestones, XP milestones, quest completions, diary tiers, combat achievement tiers/tasks, new collection items, valuable drops and maxed |
 | **Hiscores** | Local rankings across profiles plus a link to the official OSRS hiscores |
+| **Server control** | Stop/start the embedded website/server from the sidebar panel; stopping frees its port and memory and is remembered across RuneLite restarts |
 
 ### Screenshots
 
-| Bakerisbeter (real imported profile) | Demo (showcase profile) |
+| Bakerisbeter (real imported profile) | Synced profile test fixture (gear paper-doll) |
 | --- | --- |
-| ![Bakerisbeter profile](docs/screenshots/02-baker-profile.png) | ![Demo profile with gear view](docs/screenshots/08-demo-profile.png) |
+| ![Bakerisbeter profile](docs/screenshots/02-baker-profile.png) | ![Synced profile with gear view](docs/screenshots/08-adventurer-profile.png) |
 
 | Loot Tracker | Bank |
 | --- | --- |
-| ![Loot Tracker](docs/screenshots/10-demo-loot.png) | ![Bank](docs/screenshots/13-demo-bank.png) |
+| ![Loot Tracker](docs/screenshots/10-adventurer-loot.png) | ![Bank](docs/screenshots/13-adventurer-bank.png) |
 
 | XP Tracker | Activities drawer |
 | --- | --- |
-| ![XP Tracker](docs/screenshots/14-demo-xp.png) | ![Activities drawer](docs/screenshots/09-drawer-activities.png) |
+| ![XP Tracker](docs/screenshots/14-adventurer-xp.png) | ![Activities drawer](docs/screenshots/09-drawer-activities.png) |
 
 | Sync Setup drawer (endpoint, key, plugin download) | Mobile layout (worn gear paper-doll) |
 | --- | --- |
-| ![Sync Setup drawer](docs/screenshots/07-drawer-setup.png) | ![RuneSync on a phone](docs/screenshots/mobile-demo-profile.png) |
+| ![Sync Setup drawer](docs/screenshots/07-drawer-setup.png) | ![RuneSync on a phone](docs/screenshots/mobile-adventurer-profile.png) |
 
-All screenshots are captured by the Playwright E2E suite (`tests/e2e/run.mjs`) from the website served by the built plugin jar.
+All screenshots are captured by the Playwright E2E suite (`tests/e2e/run.mjs`) from the website served by the built plugin jar. The "Adventurer" profile in tracker screenshots is a test fixture created through the sync API by the E2E run (it is never seeded or shipped in the plugin).
 
 ## Install
 
@@ -69,10 +70,11 @@ All screenshots are captured by the Playwright E2E suite (`tests/e2e/run.mjs`) f
    - **Desktop RuneLite:** copy [`plugin/dist/runesync.jar`](plugin/dist/runesync.jar) (or download it from the [GitHub release](https://github.com/CodyEdwin/runesync/releases)) into `~/.runelite/plugins/` and restart RuneLite.
    - Build it yourself (see below) or download it from the website's **Sync Setup** drawer.
 2. Enable **RuneSync** in RuneLite's plugin list. Its sidebar panel shows the built-in website status and the site URL.
-3. Click **Open RuneSync website** in the panel (or open <http://127.0.0.1:8765>). Two profiles are seeded on first start:
+3. Click **Open RuneSync website** in the panel (or open <http://127.0.0.1:8765>). One real profile is seeded on first start:
    - **Bakerisbeter** — the real public RuneProfile snapshot captured 2026-12-21 (24 skills, total level 1791, combat 115, 94 completed + 5 in-progress quests, 182 quest points, 31 recorded diary tiers, 11 CA points). Tracker pages stay empty until your own plugin syncs — no data is invented for this profile.
-   - **Demo** — a separate synthetic showcase profile with 15 loot sources / 2,724 kills (~5.9B gp), a 105-item bank (~8.7B gp), 16 bank-value history points, worn equipment, 30 days of XP snapshots and richer collection data.
+   - No synthetic or demo profiles exist. Your own characters appear here automatically as soon as RuneLite syncs them. Older installs that still contain the legacy seeded `Demo` row have it removed on the next plugin start.
 4. Log in with RuneLite. RuneSync syncs on login, after milestones, loot, bank/equipment changes and every 15 minutes; press **Sync now** in the panel at any time. Open your bank and Collection Log once so they can be captured. Enable RuneLite's **Loot Tracker** plugin for live drops.
+5. Want the server off? Press **Stop server** in the sidebar panel. The embedded website/server stops immediately (freeing its memory and port), RuneLite keeps running, and the stopped state is remembered across restarts until you press **Start server**.
 
 ### RuneSync settings (Configuration → RuneSync)
 
@@ -91,17 +93,17 @@ All screenshots are captured by the Playwright E2E suite (`tests/e2e/run.mjs`) f
 
 The **RuneSync** panel in RuneLite lets you manage everything from the game:
 
-- **Website** card: running status, site URL, seeded profile count, **Open RuneSync website**, **Open Sync Setup** (`/#setup` deep link) and **Open my profile**.
+- **Website** card: running status, site URL, profile summary, **Open RuneSync website**, **Open Sync Setup** (`/#setup` deep link), **Open my profile** and **Stop server / Start server**. Stopping the server disables the open/sync buttons and persists until you start it again (marker file `~/.runelite/runesync/server-stopped`).
 - **Account** card: logged-in character and current sync status.
 - **Last sync** card: time, summary of what changed (activities, drops, items, bank/gear) and **Sync now**.
 - **Trackers** card: pending drops, bank snapshot, worn equipment, loot history import state.
 
-## Live static demo on GitHub Pages
+## Static read-only snapshot on GitHub Pages
 
-A read-only build of RuneSync runs on GitHub Pages: **<https://codyedwin.github.io/runesync/>**. It contains baked snapshots of both seeded profiles (Demo and Bakerisbeter) so you can browse the profile board, Loot Tracker, Bank and XP Tracker without installing anything. GitHub Pages is static hosting only — live sync and your own profiles stay in the plugin on your machine.
+A read-only build of RuneSync runs on GitHub Pages: **<https://codyedwin.github.io/runesync/>**. It contains the baked real Bakerisbeter profile so you can browse the profile board and tracker pages (empty until real syncs) without installing anything. No synthetic profile is included. GitHub Pages is static hosting only — live sync and your own profiles stay in the plugin on your machine.
 
 ```sh
-node scripts/build_pages.mjs --out pages-dist   # bake seeded profiles + copy web/ with the /runesync/ base path
+node scripts/build_pages.mjs --out pages-dist   # bake the real Bakerisbeter profile + copy web/ with the /runesync/ base path
 node scripts/test_pages.mjs --dir pages-dist     # Playwright check of the static build
 ```
 
@@ -115,7 +117,7 @@ The build adds a small `static-shim.js` (fetch/history base path + baked API res
 - **Bank `/<name>/bank`** — search/sort items, inspect per-item GE and high-alch values, top holdings and bank value history.
 - **XP Tracker `/<name>/xp?range=7d`** — `24h`, `7d`, `30d` or `all`; chart plus per-skill table.
 - **Right-hand rail** — Search profiles, Hiscores, Activities feed, Sync Setup (endpoint, sync key for external API clients, plugin download, checklist, recent sync log).
-- **Bakerisbeter vs Demo** — Bakerisbeter reflects only real synced/captured data; Demo is synthetic showcase data and never mixes with real profiles.
+- **Only real profiles** — Bakerisbeter is the real imported snapshot; every other profile comes from your own RuneLite sync. There is no synthetic showcase profile.
 
 ## Build the plugin
 
@@ -128,7 +130,7 @@ RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh      # desktop RuneLite jar
 
 What `build.sh` does:
 
-1. `mvn package` builds the Quarkus 3.40.2 application as an uber-jar (`plugin/target/runesync-2.0.0-runner.jar`). Quarkus is pinned to **3.40.2** (Java 17 bytecode) because RuneLite Mobile's bundled runtime is Java 17; Quarkus 4 requires Java 21. The website (`web/`) and seeds (`seed/`) are packaged as resources from the repo root.
+1. `mvn package` builds the Quarkus 3.40.2 application as an uber-jar (`plugin/target/runesync-2.1.0-runner.jar`). Quarkus is pinned to **3.40.2** (Java 17 bytecode) because RuneLite Mobile's bundled runtime is Java 17; Quarkus 4 requires Java 21. The website (`web/`) and seed resources (`seed/`) are packaged as resources from the repo root.
 2. The RuneLite plugin classes (`plugin/src/plugin/java`) are compiled with `javac --release 17` against the RuneLite jar only. They are packaged into the outer plugin jar together with the Quarkus app jar as a **nested** `runesync-app.jar` resource. RuneLite loads *every* class in a sideloaded jar and aborts if any fails, so the outer jar holds only the ~15 small RuneLite-facing classes; the bridge extracts `runesync-app.jar` to `~/.runelite/runesync/cache/` and boots it in its own classloader.
 3. The result is copied to `plugin/build/runesync.jar` with its SHA-256 printed.
 
@@ -153,10 +155,11 @@ Everything RuneSync stores lives under `~/.runelite/runesync/`:
 | `config.json` | Generated sync key for external API clients (mode `0600`) |
 | `prices.json` | Last successful OSRS Wiki price refresh cache (optional; bundled snapshot in `seed/prices.json`) |
 | `item-icons/` | Cached icons for items outside the embedded seed set |
+| `server-stopped` | Present when you stopped the server from the panel; remove it or press **Start server** to start the embedded server again |
 
-The pending loot queue is kept in `~/.runelite/runesync-state.json`. Back up `~/.runelite/runesync/` to keep your history. Delete `db/` to start fresh (Bakerisbeter and Demo are reseeded; keep `config.json` if you use the external API key). Quarkus cannot be restarted inside the same JVM, so a changed **Website port** takes effect after restarting RuneLite.
+The pending loot queue is kept in `~/.runelite/runesync-state.json`. Back up `~/.runelite/runesync/` to keep your history. Delete `db/` to start fresh (Bakerisbeter is reseeded; keep `config.json` if you use the external API key). Stopping/starting the server from the panel reloads Quarkus in a fresh classloader; changing the **Website port** setting still takes effect after restarting RuneLite.
 
-On first start the database, key and both profiles are seeded from resources bundled inside the jar, so RuneSync works offline; only GE price refreshes and uncached item icons use the network.
+On first start the database, key and the real Bakerisbeter profile are seeded from resources bundled inside the jar, so RuneSync works offline; only GE price refreshes and uncached item icons use the network.
 
 ## Architecture
 
@@ -180,9 +183,10 @@ plugin/
     PendingStore.java / LootHistoryImporter.java / ManifestParser.java / SyncResponse.java
   src/main/resources/application.properties
 web/                      dependency-free ES-module SPA, bundled into the plugin jar
-seed/                     bakerisbeter.json, demo.json, demo_trackers.json, prices.json, icons/
+seed/                     bakerisbeter.json, prices.json, icons/
 tests/java/               Java logic tests + embedded-server contract test (RuneLite-like classloader)
 tests/js/                 node:test unit tests for shared frontend logic
+tests/fixtures/           test-only rich profile/tracker fixtures (never bundled or seeded)
 tests/e2e/run.mjs         Playwright E2E against the website served by the built plugin jar
 docs/                     architecture, plugin guide, attribution, screenshots
 ```
@@ -218,14 +222,14 @@ More detail (schema, API, sync payload, activity rules, security model): [docs/A
 ## Testing
 
 ```sh
-./scripts/test.sh          # build + 79 Java logic checks + 120 RuneLite-scan & embedded-server contract checks + 11 JS tests
+./scripts/test.sh          # build + 85 Java logic checks + 116 RuneLite-scan & embedded-server contract checks + 11 JS tests
 ./scripts/test.sh e2e      # above + 26 Playwright E2E checks against the built plugin jar's website
 ```
 
 - `tests/java/.../RuneSyncLogicTest.java` — plugin helpers (pending queue, loot history import, sync response, manifest parser, panel rendering) and embedded server logic (XP math, validation, activity diffing, prices).
-- `tests/java/.../RuneSyncContractTest.java` — loads the built `runesync.jar` with RuneLite's real sideloaded `PluginClassLoader`, verifies every class in the jar loads and `@PluginDescriptor(name = "RuneSync")` is found, starts the embedded Quarkus server through `RuneSyncBridge`, exercises health, seeded profiles, static site, CSP, setup, Host guard, auth/validation/oversize errors, a two-stage sync with activities/valuable drop/loot/bank/XP/equipment, idempotent replay, and persistence across a fresh JVM process.
+- `tests/java/.../RuneSyncContractTest.java` — loads the built `runesync.jar` with RuneLite's real sideloaded `PluginClassLoader`, verifies every class in the jar loads and `@PluginDescriptor(name = "RuneSync")` is found, starts the embedded Quarkus server through `RuneSyncBridge`, exercises health, the real seeded profile (and that no Demo profile exists), static site, CSP, setup, Host guard, auth/validation/oversize errors, a two-stage sync with activities/valuable drop/loot/bank/XP/equipment, idempotent replay, stop/start in the same plugin, and persistence across a fresh JVM process.
 - `tests/js/` — shared frontend logic (XP/formatting, CA decoding, collection-log indexing, activity descriptors).
-- `tests/e2e/run.mjs` — spawns the built plugin jar on a free port with a temp data dir and drives Chromium through home, profile tabs/filters, collection log, drawers, `/#setup` deep link, gear paper-doll, Loot/Bank/XP pages, a synced JSON payload appearing in the UI, mobile layout checks and console-error checks; saves screenshots.
+- `tests/e2e/run.mjs` — spawns the built plugin jar on a free port with a temp data dir, creates a rich test profile ("Adventurer") through the public sync API from `tests/fixtures/`, and drives Chromium through home, profile tabs/filters, collection log, drawers, `/#setup` deep link, gear paper-doll, Loot/Bank/XP pages, a synced JSON payload appearing in the UI, mobile layout checks and console-error checks; saves screenshots.
 - Node 20+ is only needed for JS/E2E tests (`npm install` once, and Chromium for `npx playwright install chromium`). `E2E_ARTIFACTS` overrides the screenshot folder (default `<tmp>/runesync-e2e`).
 
 ## Data attribution

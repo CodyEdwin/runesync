@@ -116,13 +116,17 @@ public final class RuneSyncBridge
 				{
 				}
 			}
+			// A stopped server is reloaded in a fresh classloader: Quarkus keeps static runtime
+			// state per classloader and cannot be restarted in the same one.
+			closeLoader();
 			lastError = null;
 			port = requestedPort;
 			Path dir = dataDir != null ? dataDir : defaultDataDir();
+			URLClassLoader loader = null;
 			try
 			{
 				Path appJar = extractAppJar(dir);
-				URLClassLoader loader = new URLClassLoader(new URL[]{appJar.toUri().toURL()}, ClassLoader.getPlatformClassLoader());
+				loader = new URLClassLoader(new URL[]{appJar.toUri().toURL()}, ClassLoader.getPlatformClassLoader());
 				Class<?> server = Class.forName(SERVER_CLASS, true, loader);
 				Path pluginJar = ownPluginJar();
 				if (pluginJar != null)
@@ -156,8 +160,31 @@ public final class RuneSyncBridge
 			{
 				lastError = describe(e);
 			}
+			closeLoader(loader);
 			running = false;
 			return false;
+		}
+	}
+
+	private static void closeLoader()
+	{
+		closeLoader(appLoader);
+		appLoader = null;
+		serverClass = null;
+	}
+
+	private static void closeLoader(URLClassLoader loader)
+	{
+		if (loader == null)
+		{
+			return;
+		}
+		try
+		{
+			loader.close();
+		}
+		catch (Throwable ignored)
+		{
 		}
 	}
 
@@ -176,6 +203,7 @@ public final class RuneSyncBridge
 				}
 			}
 			running = false;
+			closeLoader();
 		}
 	}
 
@@ -205,7 +233,7 @@ public final class RuneSyncBridge
 
 	public static String version()
 	{
-		return "2.0.0";
+		return "2.1.0";
 	}
 
 	public static int port()

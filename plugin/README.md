@@ -9,7 +9,7 @@
 - **Bank contents** whenever the bank opens/changes — valued with GE prices, with value history
 - **Every loot drop** from RuneLite's Loot Tracker with a durable retry queue, plus **import of your existing RuneLite Loot Tracker history**
 - **XP snapshots** on every sync for the XP Tracker page
-- A **sidebar panel** with the website status/URL, **Open RuneSync website**, **Open Sync Setup**, **Open my profile**, **Sync now** and tracker state
+- A **sidebar panel** with the website status/URL, **Open RuneSync website**, **Open Sync Setup**, **Open my profile**, **Stop server / Start server**, **Sync now** and tracker state
 
 ## Build
 
@@ -28,7 +28,7 @@ A tested release build is committed at `plugin/dist/runesync.jar` (+ `runesync.j
 
 1. **RuneLite Mobile:** press **Ctrl+Shift+U** in game (or **Update** in the launcher) to download `runesync.jar` from the `custom-plugins` release into `/sdcard/RuneLite/plugins` (hot-reloads), or import it via *Import plugin (.jar)*.
    **Desktop RuneLite:** copy `plugin/dist/runesync.jar` into `~/.runelite/plugins/` and restart RuneLite.
-2. Enable **RuneSync** in RuneLite. The sidebar panel shows the built-in website (`http://127.0.0.1:8765`) — press **Open RuneSync website**.
+2. Enable **RuneSync** in RuneLite. The sidebar panel shows the built-in website (`http://127.0.0.1:8765`) — press **Open RuneSync website**. **Stop server** frees the embedded server's port and memory without closing RuneLite (remembered across restarts until **Start server**).
 3. Log in. The plugin syncs on login, milestones, loot/bank/equipment changes and every 15 minutes; **Sync now** is always available. No endpoint or API key is needed in the plugin config.
 
 ## Settings (Configuration → RuneSync)

@@ -48,11 +48,18 @@ final class RuneSyncPanel extends PluginPanel
 	private final JButton openSiteButton = new RoundedButton("Open RuneSync website", true);
 	private final JButton openSetupButton = new RoundedButton("Open Sync Setup", false);
 	private final JButton openProfileButton = new RoundedButton("Open my profile", false);
+	private final JButton serverButton = new RoundedButton("Stop server", false);
 	private final JButton syncButton = new RoundedButton("Sync now", false);
+	private boolean serverRunning = false;
+	private boolean serverBusy = true;
+	private boolean syncing = false;
 
 	RuneSyncPanel(RuneSyncPlugin plugin)
 	{
-		super(false);
+		// Standard scrollable PluginPanel wrapper: RuneLite adds getWrappedPanel() to the sidebar,
+		// whose preferred size is 242 x 0, so this panel's content height can never inflate the
+		// sidebar (and therefore the game canvas) beyond the window.
+		super();
 		setLayout(new BorderLayout());
 		setBackground(BG);
 
@@ -107,6 +114,19 @@ final class RuneSyncPanel extends PluginPanel
 		openProfileButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
 		openProfileButton.addActionListener(e -> plugin.openProfile());
 		siteCard.add(openProfileButton);
+		siteCard.add(Box.createVerticalStrut(6));
+
+		serverButton.setAlignmentX(Component.LEFT_ALIGNMENT);
+		serverButton.setMaximumSize(new Dimension(Integer.MAX_VALUE, 30));
+		serverButton.setToolTipText("Stop the embedded RuneSync website/server to free its memory and port; RuneLite keeps running");
+		serverButton.addActionListener(e ->
+		{
+			if (plugin != null)
+			{
+				plugin.toggleServer();
+			}
+		});
+		siteCard.add(serverButton);
 		content.add(siteCard);
 		content.add(Box.createVerticalStrut(8));
 
@@ -160,8 +180,7 @@ final class RuneSyncPanel extends PluginPanel
 		content.add(Box.createVerticalGlue());
 
 		add(content, BorderLayout.NORTH);
-		setPreferredSize(new Dimension(225, 600));
-		refreshButtonStates(false);
+		refreshButtonStates();
 	}
 
 	private static JLabel sectionLabel(String text)
@@ -269,13 +288,40 @@ final class RuneSyncPanel extends PluginPanel
 
 	void setSyncing(boolean syncing)
 	{
-		refreshButtonStates(syncing);
+		this.syncing = syncing;
+		refreshButtonStates();
 	}
 
-	private void refreshButtonStates(boolean syncing)
+	void setServerRunning(boolean running, boolean busy)
 	{
-		syncButton.setEnabled(!syncing);
+		this.serverRunning = running;
+		this.serverBusy = busy;
+		refreshButtonStates();
+	}
+
+	private void refreshButtonStates()
+	{
+		openSiteButton.setEnabled(serverRunning);
+		openSetupButton.setEnabled(serverRunning);
+		openProfileButton.setEnabled(serverRunning);
+		syncButton.setEnabled(serverRunning && !syncing);
 		syncButton.setText(syncing ? "Syncing…" : "Sync now");
+		serverButton.setEnabled(!serverBusy);
+		serverButton.setText(serverBusy ? "Please wait…" : serverRunning ? "Stop server" : "Start server");
+		serverButton.setToolTipText(serverRunning
+			? "Stop the embedded RuneSync website/server to free its memory and port; RuneLite keeps running"
+			: "Start the embedded RuneSync website/server again");
+	}
+
+	// Visible for the panel rendering test.
+	String serverButtonLabel()
+	{
+		return serverButton.getText();
+	}
+
+	boolean serverButtonEnabled()
+	{
+		return serverButton.isEnabled();
 	}
 
 	// ------------------------------------------------------------------ custom UI bits

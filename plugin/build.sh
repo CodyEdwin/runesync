@@ -62,7 +62,7 @@ fi
 
 # 1. Quarkus application uber-jar (embedded web server + website + seed data).
 (cd "$HERE" && "$MVN_BIN" -q -B -DskipTests package)
-UBER="$HERE/target/runesync-2.0.0-runner.jar"
+UBER="$HERE/target/runesync-2.1.0-runner.jar"
 if [ ! -f "$UBER" ]; then
     echo "Quarkus build did not produce $UBER" >&2
     exit 1
@@ -84,7 +84,7 @@ mkdir -p "$STAGE" "$HERE/build"
 cp -R "$CLASSES/." "$STAGE/"
 cp "$UBER" "$STAGE/runesync-app.jar"
 MANIFEST="$HERE/target/plugin-manifest.mf"
-printf 'Manifest-Version: 1.0\nImplementation-Title: RuneSync\nImplementation-Version: 2.0.0\nMain-Class: net.runelite.client.plugins.runesync.RuneSyncBridge\n\n' > "$MANIFEST"
+printf 'Manifest-Version: 1.0\nImplementation-Title: RuneSync\nImplementation-Version: 2.1.0\nMain-Class: net.runelite.client.plugins.runesync.RuneSyncBridge\n\n' > "$MANIFEST"
 "$JAR" cfm "$HERE/build/runesync.jar" "$MANIFEST" -C "$STAGE" .
 echo "Built $HERE/build/runesync.jar (RuneLite plugin + nested Quarkus app jar)"
 if command -v sha256sum >/dev/null 2>&1; then

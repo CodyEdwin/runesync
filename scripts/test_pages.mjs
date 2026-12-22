@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Verifies the static GitHub Pages build (scripts/build_pages.mjs output) in a real browser.
 // Serves --dir under --base exactly like a GitHub Pages project site (directory index.html,
-// 404.html fallback) and drives Chromium through the read-only demo.
+// 404.html fallback) and drives Chromium through the read-only snapshot.
 //
 //   node scripts/build_pages.mjs && node scripts/test_pages.mjs
 
@@ -63,6 +63,7 @@ function check(cond, name) {
   console.log(`  ✓ ${name}`);
 }
 function eq(actual, expected, name) {
+  checks++;
   if (actual !== expected) throw new Error(`FAILED: ${name}: expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
   console.log(`  ✓ ${name}`);
 }
@@ -83,10 +84,11 @@ try {
   await page.waitForSelector(".hero");
   eq(await page.title(), "RuneSync · Local OSRS progress tracker", "pages home title");
   eq(await page.locator(".hero h1").innerText().then((t) => t.includes("Every level. Every drop.")), true, "hero headline");
-  eq(await page.locator(".profile-card").count(), 2, "both seeded profiles listed");
-  eq(await page.locator(".preview-card .preview-name").innerText(), "Demo", "live preview uses baked Demo profile");
-  check(await page.locator('a[href^="https://github.com/CodyEdwin/runesync"]').count() > 0, "README/repo link banner is present");
-  check((await page.locator(".home-stats").innerText()).includes("8.7B gp"), "baked tracker totals on home");
+  eq(await page.locator(".profile-card").count(), 1, "only the real Bakerisbeter profile is baked");
+  eq(await page.locator(".preview-card .preview-name").innerText(), "Bakerisbeter", "live preview uses the baked Bakerisbeter profile");
+  check(await page.locator('a[href^="https://github.com/CodyEdwin/runesync"]').count() > 0, "repo link banner is present");
+  check((await page.locator(".home-stats").innerText()).includes("1,791"), "real profile totals on home");
+  check(!(await page.locator("body").innerText()).includes("Demo"), "no synthetic Demo profile anywhere on Pages home");
 
   await page.locator(".hero-search-box input").fill("bak");
   await page.waitForSelector(".hero-search-results .hero-result");
@@ -96,43 +98,28 @@ try {
   eq(new URL(page.url()).pathname, `${BASE}/Bakerisbeter`, "navigation under base path");
   eq(await page.locator(".skill-tile").count(), 24, "Bakerisbeter skills");
   check((await page.locator(".profile-left").innerText()).includes("1791"), "Bakerisbeter total level");
+  check((await page.locator(".tracker-nav").innerText()).includes("Loot Tracker"), "tracker nav present");
 
-  await page.goto(`${base}/Demo`, { waitUntil: "networkidle" });
-  await page.waitForSelector(".profile-board");
-  eq(await page.locator(".gear-slot.is-filled").count(), 11, "Demo paper-doll gear slots");
+  // Read-only Bakerisbeter has no invented bank/loot/XP history.
   await page.locator(".tracker-nav a", { hasText: "Loot Tracker" }).click();
-  await page.waitForSelector(".loot-layout");
-  eq(new URL(page.url()).pathname, `${BASE}/Demo/loot`, "loot tracker url under base");
-  eq(await page.locator(".source-row").count(), 15, "loot sources in static demo");
-  check((await page.locator(".tr-stats").innerText()).includes("2,724"), "loot kills total");
-  await page.locator(".source-row", { hasText: "Zulrah" }).click();
-  await page.waitForFunction(() => document.querySelector(".tr-detail-title h2")?.textContent === "Zulrah");
-  check((await page.locator(".tr-detail").innerText()).includes("Magic fang") || (await page.locator(".tr-detail").innerText()).includes("Tanzanite fang") || (await page.locator(".tr-detail").innerText()).length > 50, "Zulrah item breakdown");
-  check((await page.locator(".loot-events").innerText()).includes("gp"), "live drop events present");
-
-  await page.locator(".tracker-nav a", { hasText: "Bank" }).click();
-  await page.waitForSelector(".bank-grid .bank-item");
-  eq(new URL(page.url()).pathname, `${BASE}/Demo/bank`, "bank url under base");
-  check((await page.locator(".tr-stats").innerText()).includes("8.7B gp"), "bank value stat");
-  check((await page.locator(".tr-chart svg path").count()) >= 2, "bank history chart rendered");
-  await page.locator(".bank-more .btn").click();
-  eq(await page.locator(".bank-item").count(), 105, "all 105 bank items after show more");
-
-  await page.locator(".tracker-nav a", { hasText: "XP Tracker" }).click();
-  await page.waitForSelector(".xp-layout");
-  eq(await page.locator(".tr-table tbody tr").count(), 24, "XP skill rows");
-  await page.locator(".range-tab", { hasText: "30 days" }).click();
-  await page.waitForFunction(() => document.querySelector(".range-tab.is-active")?.textContent === "30 days" && document.querySelector(".tr-stat-hero .tr-stat-value")?.textContent !== "0");
-  check((await page.locator(".tr-stats").innerText()).includes("32.5M"), "30d XP gains from static data");
+  await page.waitForSelector(".tr-empty");
+  eq(new URL(page.url()).pathname, `${BASE}/Bakerisbeter/loot`, "loot tracker url under base");
+  eq((await page.locator(".tr-empty-title").innerText()).trim(), "No loot tracked yet", "loot empty state");
+  await page.goto(`${base}/Bakerisbeter/bank`, { waitUntil: "networkidle" });
+  await page.waitForSelector(".tr-empty");
+  eq((await page.locator(".tr-empty-title").innerText()).trim(), "No bank snapshot yet", "bank empty state");
+  await page.goto(`${base}/Bakerisbeter/xp?range=30d`, { waitUntil: "networkidle" });
+  await page.waitForSelector(".tr-notice-card");
+  eq(await page.locator(".tr-table tbody tr").count(), 24, "XP current skills table still shown");
 
   // Deep link reload works through the generated directory index copy
-  await page.goto(`${base}/Demo/loot/`, { waitUntil: "networkidle" });
-  await page.waitForSelector(".loot-layout");
-  eq(await page.locator(".source-row").count(), 15, "deep-link reload of /Demo/loot/ works on Pages");
-  await page.goto(`${base}/Demo`, { waitUntil: "networkidle" });
+  await page.goto(`${base}/Bakerisbeter/loot/`, { waitUntil: "networkidle" });
+  await page.waitForSelector(".tr-empty");
+  eq(await page.locator(".tr-empty-title").innerText().then((t) => t.trim()), "No loot tracked yet", "deep-link reload of /Bakerisbeter/loot/ works on Pages");
+  await page.goto(`${base}/Bakerisbeter/`, { waitUntil: "networkidle" });
   await page.waitForSelector(".profile-board");
-  await page.locator(".tracker-nav a", { hasText: "Bank" }).click();
-  await page.waitForSelector(".bank-grid .bank-item");
+  await page.locator(".tracker-nav a", { hasText: "XP Tracker" }).click();
+  await page.waitForSelector(".tr-notice-card");
   await page.goBack();
   await page.waitForSelector(".profile-board");
 
@@ -149,15 +136,19 @@ try {
 
   await page.locator('.rail-btn[aria-label="Search profiles"]').click();
   await page.waitForSelector(".drawer .search-field input");
-  await page.locator(".drawer .search-field input").fill("dem");
+  await page.locator(".drawer .search-field input").fill("bak");
   await page.waitForSelector(".drawer .search-result");
-  check((await page.locator(".drawer .search-results").innerText()).includes("Demo"), "drawer search works statically");
+  check((await page.locator(".drawer .search-results").innerText()).includes("Bakerisbeter"), "drawer search works statically");
   await page.keyboard.press("Escape");
 
-  // 404 fallback (unknown path → app's not-found view via 404.html)
+  // Unknown profile → app not-found view
   await page.goto(`${base}/NoSuchHero`, { waitUntil: "networkidle" });
   await page.waitForSelector(".error-card");
   check((await page.locator(".error-card").innerText()).includes("No profile for NoSuchHero"), "unknown profile shows the app not-found view");
+
+  // Unknown API route on the static snapshot
+  const apiMissing = await fetch(`${base}/api/profiles/NoSuchHero/loot`);
+  eq(apiMissing.status, 404, "unknown static profile API returns 404");
 
   // Mobile width
   const mobile = await browser.newPage({ viewport: { width: 390, height: 844 } });

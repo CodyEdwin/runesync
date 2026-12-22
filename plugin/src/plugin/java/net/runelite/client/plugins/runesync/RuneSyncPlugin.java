@@ -15,6 +15,8 @@ import java.awt.image.BufferedImage;
 import java.io.File;
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -92,7 +94,7 @@ import org.slf4j.LoggerFactory;
 public class RuneSyncPlugin extends Plugin
 {
 	private static final Logger log = LoggerFactory.getLogger(RuneSyncPlugin.class);
-	static final String PLUGIN_VERSION = "2.0.0";
+	static final String PLUGIN_VERSION = "2.1.0";
 
 	// RuneScript / interface ids. The installed RuneLite jar has no gameval classes,
 	// so the stable numeric ids are kept here with their names.
@@ -194,6 +196,9 @@ public class RuneSyncPlugin extends Plugin
 
 	private volatile ScheduledFuture<?> rapidFuture;
 	private volatile ScheduledFuture<?> autoTickFuture;
+	private final AtomicBoolean serverOp = new AtomicBoolean(false);
+	private volatile boolean serverWanted = false;
+	private static final String START_SUPPRESSED_MARKER = "server-stopped";
 	private volatile boolean autoClogRetrieval = false;
 	private volatile int autoClogResetTick = -1;
 	private volatile int lastCollectionTick = -1;
@@ -218,9 +223,19 @@ public class RuneSyncPlugin extends Plugin
 		panel = new RuneSyncPanel(this);
 		panel.setPending(pendingStore.pendingCount());
 		panel.setSiteUrl(RuneSyncBridge.baseUrlFor(config.port()));
-		panel.setSiteStatus("Starting…", 2);
-		panel.setStatus("Starting the website…", 0);
-		startEmbeddedServer();
+		final boolean suppressed = isStartSuppressed();
+		serverWanted = !suppressed;
+		if (suppressed)
+		{
+			applyStoppedUi();
+			log.info("RuneSync: website stopped from the panel (press Start server to run it)");
+		}
+		else
+		{
+			panel.setSiteStatus("Starting…", 2);
+			panel.setStatus("Starting the website…", 0);
+			startEmbeddedServer(false, false);
+		}
 
 		navButton = NavigationButton.builder()
 			.tooltip("RuneSync")
@@ -245,15 +260,151 @@ public class RuneSyncPlugin extends Plugin
 		System.out.println("RuneSync: started (website " + RuneSyncBridge.baseUrlFor(config.port()) + ")");
 	}
 
-	private void startEmbeddedServer()
+	private static boolean isStartSuppressed()
 	{
+		try
+		{
+			return Files.exists(RuneSyncBridge.defaultDataDir().resolve(START_SUPPRESSED_MARKER));
+		}
+		catch (RuntimeException e)
+		{
+			return false;
+		}
+	}
+
+	private static void setStartSuppressed(boolean suppressed)
+	{
+		try
+		{
+			Path dir = RuneSyncBridge.defaultDataDir();
+			Files.createDirectories(dir);
+			Path marker = dir.resolve(START_SUPPRESSED_MARKER);
+			if (suppressed)
+			{
+				Files.writeString(marker, "Stopped from the RuneSync panel. Press Start server in the panel to run it again.\n");
+			}
+			else
+			{
+				Files.deleteIfExists(marker);
+			}
+		}
+		catch (Exception e)
+		{
+			log.warn("RuneSync: could not persist the server on/off choice: {}", e.getMessage());
+		}
+	}
+
+	/** Start or stop the embedded website/server from the sidebar panel. */
+	public void toggleServer()
+	{
+		if (!serverOp.compareAndSet(false, true))
+		{
+			return;
+		}
+		if (serverWanted)
+		{
+			// Stop: remember the choice so restarting RuneLite does not silently start it again.
+			serverWanted = false;
+			setStartSuppressed(true);
+			final RuneSyncPanel p = panel;
+			runOnUi(() ->
+			{
+				RuneSyncPanel current = panel;
+				if (current != null)
+				{
+					current.setServerRunning(true, true);
+					current.setSiteStatus("Stopping…", 2);
+					current.setStatus("Stopping the website…", 0);
+				}
+			});
+			Thread stopper = new Thread(() ->
+			{
+				try
+				{
+					RuneSyncBridge.stop();
+				}
+				finally
+				{
+					serverOp.set(false);
+					runOnUi(() -> applyStoppedUi());
+					log.info("RuneSync: website stopped from the panel");
+					System.out.println("RuneSync: website stopped");
+				}
+			}, "runesync-stop");
+			stopper.setDaemon(true);
+			stopper.start();
+		}
+		else
+		{
+			serverWanted = true;
+			setStartSuppressed(false);
+			final RuneSyncPanel p = panel;
+			runOnUi(() ->
+			{
+				RuneSyncPanel current = panel;
+				if (current != null)
+				{
+					current.setServerRunning(false, true);
+					current.setSiteStatus("Starting…", 2);
+					current.setStatus("Starting the website…", 0);
+				}
+			});
+			startEmbeddedServer(true, true);
+		}
+	}
+
+	private void applyStoppedUi()
+	{
+		runOnUi(() ->
+		{
+			RuneSyncPanel p = panel;
+			if (p == null)
+			{
+				return;
+			}
+			p.setSiteUrl(RuneSyncBridge.baseUrlFor(config.port()));
+			p.setSiteStatus("Stopped", 0);
+			p.setProfiles("Server stopped — press Start server");
+			p.setServerRunning(false, false);
+			p.setStatus("Website stopped", 0);
+		});
+	}
+
+	private void startEmbeddedServer(boolean opAcquired, boolean manual)
+	{
+		if (!opAcquired && !serverOp.compareAndSet(false, true))
+		{
+			return;
+		}
 		final int port = config.port();
 		// Quarkus takes a few seconds to boot; never block RuneLite's startup thread.
 		Thread starter = new Thread(() ->
 		{
-			final boolean ok = RuneSyncBridge.start(port, RuneSyncBridge.defaultDataDir(), true);
-			final String error = RuneSyncBridge.lastError();
+			boolean ok = false;
+			String error = null;
+			try
+			{
+				ok = RuneSyncBridge.start(port, RuneSyncBridge.defaultDataDir(), true);
+				error = RuneSyncBridge.lastError();
+			}
+			finally
+			{
+				serverOp.set(false);
+			}
+			final boolean started = ok;
+			final String errText = error;
 			final String url = RuneSyncBridge.baseUrlFor(port);
+			final boolean stillWanted = serverWanted;
+			if (started && !stillWanted)
+			{
+				RuneSyncBridge.stop();
+				applyStoppedUi();
+				return;
+			}
+			if (!started)
+			{
+				serverWanted = false;
+			}
 			runOnUi(() ->
 			{
 				RuneSyncPanel p = panel;
@@ -262,25 +413,31 @@ public class RuneSyncPlugin extends Plugin
 					return;
 				}
 				p.setSiteUrl(url);
-				if (ok)
+				if (started)
 				{
 					p.setSiteStatus("Running", 1);
 					p.setStatus("Waiting for login…", 0);
 					p.setProfiles(describeProfiles());
+					p.setServerRunning(true, false);
 				}
 				else
 				{
 					p.setSiteStatus("Could not start", 3);
 					p.setStatus("Website failed to start", 3);
-					p.setLastSync("Server error", error == null || error.isEmpty() ? "Is port " + port + " already in use?" : error);
+					p.setServerRunning(false, false);
+					p.setLastSync("Server error", errText == null || errText.isEmpty() ? "Is port " + port + " already in use?" : errText);
 				}
 			});
-			if (ok)
+			if (started)
 			{
 				ScheduledExecutorService exec = scheduler;
 				if (exec != null && !exec.isShutdown())
 				{
 					exec.execute(this::refreshManifestQuietly);
+				}
+				if (manual && config.autoSync() && isLoggedIn())
+				{
+					scheduleRapidSync("server-started", 2);
 				}
 			}
 		}, "runesync-start");
@@ -339,6 +496,7 @@ public class RuneSyncPlugin extends Plugin
 			scheduler.shutdownNow();
 			scheduler = null;
 		}
+		serverWanted = false;
 		RuneSyncBridge.stop();
 		panel = null;
 		log.info("RuneSync: stopped");
@@ -363,7 +521,7 @@ public class RuneSyncPlugin extends Plugin
 				RuneSyncPanel p = panel;
 				if (p != null)
 				{
-					p.setStatus("Logged in — syncing shortly", 0);
+					p.setStatus(serverWanted ? "Logged in — syncing shortly" : "Website stopped", 0);
 				}
 			});
 			if (config.autoSync())
@@ -763,7 +921,7 @@ public class RuneSyncPlugin extends Plugin
 	// ------------------------------------------------------------------ scheduling
 	private void scheduleRapidSync(String eventSource, int delaySeconds)
 	{
-		if (!config.autoSync())
+		if (!config.autoSync() || !serverWanted || serverOp.get() || !RuneSyncBridge.isRunning())
 		{
 			return;
 		}
@@ -791,7 +949,7 @@ public class RuneSyncPlugin extends Plugin
 	{
 		try
 		{
-			if (!config.autoSync() || syncRunning.get())
+			if (!config.autoSync() || syncRunning.get() || !serverWanted || serverOp.get() || !RuneSyncBridge.isRunning())
 			{
 				return;
 			}
@@ -826,6 +984,15 @@ public class RuneSyncPlugin extends Plugin
 
 	public void manualSync()
 	{
+		if (!serverWanted || !RuneSyncBridge.isRunning())
+		{
+			RuneSyncPanel p = panel;
+			if (p != null)
+			{
+				p.setStatus("Website stopped", 0);
+			}
+			return;
+		}
 		ScheduledExecutorService exec = scheduler;
 		if (exec == null || exec.isShutdown())
 		{
@@ -837,11 +1004,19 @@ public class RuneSyncPlugin extends Plugin
 
 	public void openSite()
 	{
+		if (!RuneSyncBridge.isRunning())
+		{
+			return;
+		}
 		LinkBrowser.browse(RuneSyncBridge.baseUrl() + "/");
 	}
 
 	public void openProfile()
 	{
+		if (!RuneSyncBridge.isRunning())
+		{
+			return;
+		}
 		String name = lastUsername;
 		String base = RuneSyncBridge.baseUrl();
 		if (name == null || name.isEmpty())
@@ -901,6 +1076,7 @@ public class RuneSyncPlugin extends Plugin
 			{
 				p.setSiteUrl(RuneSyncBridge.baseUrl());
 				p.setSiteStatus(RuneSyncBridge.isRunning() ? "Running" : "Stopped", RuneSyncBridge.isRunning() ? 1 : 3);
+				p.setServerRunning(RuneSyncBridge.isRunning(), serverOp.get());
 				p.setStatus(status, tone);
 			}
 		});
@@ -926,7 +1102,7 @@ public class RuneSyncPlugin extends Plugin
 		{
 			if (!RuneSyncBridge.isRunning())
 			{
-				throw new IllegalStateException("The built-in RuneSync website is not running. Check the Website port setting and restart RuneLite.");
+				throw new IllegalStateException("The built-in RuneSync website is stopped. Press Start server in the RuneSync panel.");
 			}
 			ManifestData currentManifest = manifest;
 			if (currentManifest == null || System.currentTimeMillis() - manifestFetchedAt > TimeUnit.HOURS.toMillis(1))
@@ -1000,7 +1176,7 @@ public class RuneSyncPlugin extends Plugin
 			runOnUi(() ->
 			{
 				RuneSyncPanel p = panel;
-				if (p == null)
+				if (p == null || !serverWanted || !RuneSyncBridge.isRunning())
 				{
 					return;
 				}
@@ -1008,6 +1184,7 @@ public class RuneSyncPlugin extends Plugin
 				p.setSiteStatus("Running", 1);
 				p.setSiteUrl(RuneSyncBridge.baseUrl());
 				p.setProfiles(describeProfiles());
+				p.setServerRunning(true, false);
 				p.setStatus("Synced successfully", 1);
 				p.setLastSync(clockText + " · " + (response.duplicate ? "Already up to date" : summary), "Source: " + eventSource + " · " + bundle.pendingSent + " drop(s) sent");
 				p.setPending(pendingLeft);
@@ -1083,6 +1260,11 @@ public class RuneSyncPlugin extends Plugin
 			RuneSyncPanel current = panel;
 			if (current != null)
 			{
+				if (!serverWanted || !RuneSyncBridge.isRunning())
+				{
+					current.setSyncing(false);
+					return;
+				}
 				current.setStatus(status, tone);
 				current.setLastSync(status, safeMessage);
 				current.setSyncing(false);

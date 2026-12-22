@@ -119,9 +119,9 @@ public final class RuneSyncLogicTest
 
 	private static void testManifestParser()
 	{
-		JsonObject manifest = new JsonParser().parse("{\"version\":\"2.0.0\",\"questIds\":[6,7],\"combatAchievementVarps\":[3116,3117],\"valuableDropThreshold\":1000000,\"diaries\":[{\"areaId\":1,\"name\":\"Ardougne\",\"taskCounts\":[10,12,12,8]}],\"itemLookup\":{\"abyssal whip\":4151}}").getAsJsonObject();
+		JsonObject manifest = new JsonParser().parse("{\"version\":\"2.1.0\",\"questIds\":[6,7],\"combatAchievementVarps\":[3116,3117],\"valuableDropThreshold\":1000000,\"diaries\":[{\"areaId\":1,\"name\":\"Ardougne\",\"taskCounts\":[10,12,12,8]}],\"itemLookup\":{\"abyssal whip\":4151}}").getAsJsonObject();
 		ManifestData data = ManifestParser.parse(manifest);
-		eq("2.0.0", data.version, "manifest version");
+		eq("2.1.0", data.version, "manifest version");
 		eq(2, data.questIds.length, "manifest quest ids");
 		eq(3117, data.combatAchievementVarps[1], "manifest varps");
 		eq(1, data.diaries.size(), "manifest diaries");
@@ -175,7 +175,7 @@ public final class RuneSyncLogicTest
 		GameData game = GameData.loadBundled();
 		check(game.skills.size() == 24 && game.quests.size() == 211 && game.caVarps.size() == 21, "bundled game data loaded");
 		eq(1738, game.clogItems.size(), "collection log item count");
-		eq(211, game.manifest("2.0.0").get("questIds") instanceof List<?> l ? l.size() : -1, "manifest quest count");
+		eq(211, game.manifest("2.1.0").get("questIds") instanceof List<?> l ? l.size() : -1, "manifest quest count");
 
 		Payload p = validate("{\"username\":\"Tester\",\"skills\":{\"Attack\":1000,\"UnknownSkill\":5},\"items\":{\"4151\":2,\"999999\":1},\"syncId\":\"sync-abc-123\"}");
 		eq("Tester", p.username, "username parsed");
@@ -288,7 +288,7 @@ public final class RuneSyncLogicTest
 			RuneSyncPanel panel = new RuneSyncPanel(null);
 			panel.setSiteUrl("http://127.0.0.1:8765");
 			panel.setSiteStatus("Running", 1);
-			panel.setProfiles("2 profiles: Demo, Bakerisbeter");
+			panel.setProfiles("1 profile: Bakerisbeter");
 			panel.setAccount("Bakerisbeter");
 			panel.setStatus("Synced successfully", 1);
 			panel.setPending(3);
@@ -298,6 +298,16 @@ public final class RuneSyncLogicTest
 			panel.setLastSync("12:34:56 · 2 new activities", "Source: manual · 3 drop(s) sent");
 			panel.setSyncing(true);
 			panel.setSyncing(false);
+			panel.setServerRunning(true, false);
+			eq("Stop server", panel.serverButtonLabel(), "panel offers stopping a running server");
+			check(panel.serverButtonEnabled(), "server toggle enabled when idle");
+			panel.setServerRunning(false, false);
+			eq("Start server", panel.serverButtonLabel(), "panel offers starting a stopped server");
+			check(panel.serverButtonEnabled(), "start button enabled when stopped");
+			panel.setServerRunning(false, true);
+			eq("Please wait…", panel.serverButtonLabel(), "server toggle shows busy state");
+			check(!panel.serverButtonEnabled(), "server toggle disabled while changing state");
+			panel.setServerRunning(true, false);
 			panel.setSize(225, 700);
 			panel.doLayout();
 			BufferedImage image = new BufferedImage(225, 700, BufferedImage.TYPE_INT_ARGB);

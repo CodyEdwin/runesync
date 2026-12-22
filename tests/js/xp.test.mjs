@@ -23,7 +23,7 @@ import {
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const baker = JSON.parse(fs.readFileSync(path.join(root, "seed/bakerisbeter.json"), "utf8"));
-const demo = JSON.parse(fs.readFileSync(path.join(root, "seed/demo.json"), "utf8"));
+const sample = JSON.parse(fs.readFileSync(path.join(root, "tests/fixtures/rich-profile.json"), "utf8"));
 
 test("level thresholds match OSRS", () => {
   assert.equal(LEVELS_XP.length, 99);
@@ -49,7 +49,7 @@ test("virtual levels and XP to next level", () => {
 
 test("combat level matches OSRS for real profiles", () => {
   assert.equal(combatLevelFromSkills(baker.skills), 115);
-  assert.equal(combatLevelFromSkills(demo.skills), 126);
+  assert.equal(combatLevelFromSkills(sample.skills), 126);
   assert.equal(combatLevelFromSkills([]), 3);
   assert.equal(
     combatLevelFromSkills([

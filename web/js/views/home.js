@@ -9,7 +9,6 @@ import { attachTooltip, debounce, h, icon, replace, tooltipBox } from "../ui.js"
 import { formatCompact, formatNumber, percent, timeAgo } from "../xp.js";
 
 function sourceBadge(profile) {
-  if (profile.username === "Demo") return { text: "Showcase data", cls: "" };
   if (profile.lastSyncAt) return { text: `Synced ${timeAgo(profile.lastSyncAt)}`, cls: " is-live" };
   if (profile.source === "seed") return { text: "Imported snapshot", cls: "" };
   return { text: "Local profile", cls: "" };
@@ -164,15 +163,11 @@ export function renderHome({ profiles, previewProfile, game, icons, app }) {
   const totalBank = profiles.reduce((sum, p) => sum + p.bankValue, 0);
   const totalLoot = profiles.reduce((sum, p) => sum + p.lootValue, 0);
   const topLevel = profiles.reduce((max, p) => Math.max(max, p.totalLevel), 0);
-  const featured = profiles.find((p) => p.username === "Demo") || profiles[0] || null;
-  const baker = profiles.find((p) => p.username.toLowerCase() === "bakerisbeter") || profiles[0] || null;
-  const demo = profiles.find((p) => p.username === "Demo") || null;
+  const primaryProfile = profiles[0] || null;
 
-  const primaryCta = baker
-    ? { label: `Open ${baker.username}`, href: hrefForProfile(baker.username) }
-    : profiles[0]
-      ? { label: `Open ${profiles[0].username}`, href: hrefForProfile(profiles[0].username) }
-      : { label: "Set up syncing", href: "#setup" };
+  const primaryCta = primaryProfile
+    ? { label: `Open ${primaryProfile.username}`, href: hrefForProfile(primaryProfile.username) }
+    : { label: "Set up syncing", href: "#setup" };
 
   // --------------------------------------------------------------- hero search
   const searchInput = h("input", {
@@ -359,11 +354,11 @@ export function renderHome({ profiles, previewProfile, game, icons, app }) {
         h(
           "div",
           { class: "how-action", style: { display: "flex", flexWrap: "wrap", gap: "6px" } },
-          demo
+          primaryProfile
             ? [
-                h("a", { class: "btn btn-sm", href: hrefForProfile(demo.username, "loot"), "data-link": true }, icon("coins", 14), "Demo loot"),
-                h("a", { class: "btn btn-sm", href: hrefForProfile(demo.username, "bank"), "data-link": true }, icon("database", 14), "Demo bank"),
-                h("a", { class: "btn btn-sm", href: hrefForProfile(demo.username, "xp"), "data-link": true }, icon("pulse", 14), "Demo XP"),
+                h("a", { class: "btn btn-sm", href: hrefForProfile(primaryProfile.username, "loot"), "data-link": true }, icon("coins", 14), "Loot tracker"),
+                h("a", { class: "btn btn-sm", href: hrefForProfile(primaryProfile.username, "bank"), "data-link": true }, icon("database", 14), "Bank"),
+                h("a", { class: "btn btn-sm", href: hrefForProfile(primaryProfile.username, "xp"), "data-link": true }, icon("pulse", 14), "XP tracker"),
               ]
             : h("button", { class: "btn btn-sm", type: "button", onClick: (event) => app.openDrawer("setup", event.currentTarget) }, "Connect RuneLite"),
         ),

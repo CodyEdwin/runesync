@@ -29,17 +29,18 @@ RuneLite client (Java 17+)
 
 ## Embedded server lifecycle
 
-1. `RuneSyncPlugin.startUp()` registers manual `EventBus` consumers, creates the panel, and calls `RuneSyncBridge.start(port, ~/.runelite/runesync, true)` on a background thread (never blocking RuneLite's startup thread). The bridge extracts the nested app jar, creates its classloader and sets `runesync.plugin.jar` so `/api/plugin/runesync.jar` serves the real outer plugin jar.
+1. `RuneSyncPlugin.startUp()` registers manual `EventBus` consumers, creates the panel, and (unless `~/.runelite/runesync/server-stopped` exists) calls `RuneSyncBridge.start(port, ~/.runelite/runesync, true)` on a background thread (never blocking RuneLite's startup thread). The bridge extracts the nested app jar, creates a fresh classloader and sets `runesync.plugin.jar` so `/api/plugin/runesync.jar` serves the real outer plugin jar.
 2. `RuneSyncServer.start` sets system properties (`quarkus.http.port`, `quarkus.http.host=127.0.0.1`, `runesync.port`, `runesync.data.dir`, `runesync.price.refresh`), spawns the `runesync-server` thread, sets the thread context classloader to the plugin's classloader and calls `Quarkus.run(null, exitHandler, args)` with a **custom exit handler** (Quarkus's default handler calls `System.exit`, which would kill RuneLite when the server stops). It waits for `AppContext` to initialise and for the port to accept connections.
-3. The `StartupEvent` observer in `AppContext` initialises `ConfigStore` (creates the sync key), loads `GameData` from the bundled `web/data/game.json`, opens H2, creates `Prices`, `Icons`, `Trackers`, `Service`, seeds missing profiles (`Bakerisbeter`, `Demo`) and optionally kicks off a background price refresh.
-4. `RuneSyncServer.syncJson(payload)` validates and syncs in-process for the plugin collector. `manifestJson()` exposes the manifest for the collector. `stop()` calls `Quarkus.asyncExit(0)` and joins the server thread. Quarkus cannot be restarted in the same classloader, so a port change applies after restarting RuneLite.
-5. `RuneSyncPanel` polls nothing; the plugin pushes status updates through `SwingUtilities.invokeLater` (respecting the EDT).
+3. The `StartupEvent` observer in `AppContext` initialises `ConfigStore` (creates the sync key), loads `GameData` from the bundled `web/data/game.json`, opens H2, creates `Prices`, `Icons`, `Trackers`, `Service`, seeds the real `Bakerisbeter` profile when missing, removes the legacy seeded `Demo` row from older databases, and optionally kicks off a background price refresh. No synthetic showcase profile is seeded.
+4. `RuneSyncServer.syncJson(payload)` validates and syncs in-process for the plugin collector. `manifestJson()` exposes the manifest for the collector. `stop()` calls `Quarkus.asyncExit(0)` and joins the server thread.
+5. The sidebar **Stop server / Start server** button toggles the embedded server without disabling RuneLite. Stopping writes `server-stopped` in the data dir (remembered across restarts), releases the port, closes the app classloader and skips auto-sync; starting removes the marker, reloads `runesync-app.jar` in a **fresh** `URLClassLoader` (Quarkus keeps static runtime state per classloader, so a stopped server cannot restart in the old loader) and reconnects to the same H2 database. Changing the website **port** still requires a RuneLite restart.
+6. `RuneSyncPanel` polls nothing; the plugin pushes status updates through `SwingUtilities.invokeLater` (respecting the EDT). While the server is stopped the open/sync buttons are disabled and captured loot stays queued on disk until the server is started again.
 
 ## Server modules
 
 | Class | Responsibility |
 | --- | --- |
-| `RuneSyncServer` | Static launcher/bridge: start, stop, `syncJson`, `manifestJson`, `profiles`, `version`, `baseUrl`. |
+| `RuneSyncServer` | Static launcher: start (checks `AppContext` + listening port), stop (`Quarkus.asyncExit`), `isRunning`, `syncJson`, `manifestJson`, `profiles`, `version`, `baseUrl`. |
 | `AppContext` | CDI `@ApplicationScoped` holder initialised on `StartupEvent`, closed on `ShutdownEvent`; builds and exposes all services. |
 | `ApiResource` | Jakarta REST resource for `/api/*` (profiles, activities, hiscores, loot, bank, xp, manifest, setup, prices, item icons, plugin jar, sync). |
 | `StaticRoutes` | Vert.x router observer: global Host-header guard, static files from `runesync/web/` with SPA fallback, CSP/security headers, 404/405 handling. |
@@ -54,7 +55,7 @@ RuneLite client (Java 17+)
 | `Prices` | Offline-first GE prices: bundled `prices.json`, runtime cache, OSRS Wiki mapping + latest refresh via `java.net.http.HttpClient`, prior-price preservation for missing quotes, rejects empty payloads. |
 | `Icons` | Runtime icon cache → bundled seed icons → RuneProfile CDN fetch (PNG validated, ≤200 KB, in-flight dedupe). |
 | `Service` | Profile view models, list/search, activities pagination, hiscores, sync orchestration (`syncLock`, duplicate `syncId` cache, valuable-drop derivation from newly accepted live loot events, one transaction), seed import. |
-| `Seeder` | Seeds `Bakerisbeter` (real snapshot) and `Demo` (snapshot + demo KC/PB counters + `demo_trackers.json`). |
+| `Seeder` | Seeds the real `Bakerisbeter` snapshot and removes a legacy seeded `Demo` row from older databases. Never seeds a synthetic profile. |
 
 ## Database schema (H2)
 
@@ -124,7 +125,7 @@ When newer history arrives the baseline resets to the live totals known at that 
   "lootHistory": [{ "source": "Zulrah", "sourceType": "NPC", "kills": 412, "firstAt": "...", "lastAt": "...",
                     "items": [{ "id": 12932, "quantity": 2 }] }],
   "eventSource": "login|loot-received|bank-change|equipment-change|manual|auto-sync|...",
-  "clientVersion": "2.0.0", "syncId": "uuid"
+  "clientVersion": "2.1.0", "syncId": "uuid"
 }
 ```
 
@@ -154,7 +155,7 @@ All API responses carry `Cache-Control: no-store` and `X-Content-Type-Options: n
 
 ### Static routes
 
-Any GET/HEAD path that is not `/api` or `/api/...` is served by `StaticRoutes`: `/assets/*`, `/data/*`, `/css/*`, `/js/*` and any extension-bearing path are served from `runesync/web/` inside the jar (with path traversal protection); extensionless routes (`/`, `/Bakerisbeter`, `/Demo/loot`, `/Demo/bank`, `/Demo/xp`, …) return `index.html` with the CSP header so the SPA router handles them. Non-GET/HEAD on static paths return 405 JSON.
+Any GET/HEAD path that is not `/api` or `/api/...` is served by `StaticRoutes`: `/assets/*`, `/data/*`, `/css/*`, `/js/*` and any extension-bearing path are served from `runesync/web/` inside the jar (with path traversal protection); extensionless routes (`/`, `/Bakerisbeter`, `/<name>/loot`, `/<name>/bank`, `/<name>/xp`, …) return `index.html` with the CSP header so the SPA router handles them. Non-GET/HEAD on static paths return 405 JSON.
 
 ## Frontend
 
@@ -181,15 +182,15 @@ Any GET/HEAD path that is not `/api` or `/api/...` is served by `StaticRoutes`: 
 
 ## Testing architecture
 
-- `tests/java/.../RuneSyncLogicTest.java` — 79 checks: pending queue persistence/ack, loot history importer, sync response, manifest parser, XP math, validation errors, activity diffing, price merging, panel rendering.
-- `tests/java/.../RuneSyncContractTest.java` — 120 checks: built jar loaded with RuneLite's real sideloaded `PluginClassLoader` (every class loads, `@PluginDescriptor(name="RuneSync")` discoverable, `@Provides RuneSyncConfig` binding present), bridge-managed embedded Quarkus startup, seeds, static files/CSP/traversal, setup + jar download, Host guard via raw socket, sync auth/validation/oversize, two-stage sync pipeline, loot/bank/XP/equipment endpoints, activity pagination/filters, graceful stop without `System.exit`, and persistence verified by a fresh child JVM process.
-- `tests/js/` — 11 Node tests for shared frontend logic.
-- `tests/e2e/run.mjs` — 26 Playwright checks against the website served by the built plugin jar (`java -jar plugin/build/runesync.jar` with a temp data dir and random port), desktop + mobile screenshots, console-error checks.
+- `tests/java/.../RuneSyncLogicTest.java` — 85 checks: pending queue persistence/ack, loot history importer, sync response, manifest parser, XP math, validation errors, activity diffing, price merging, panel rendering/state, server start-stop helpers.
+- `tests/java/.../RuneSyncContractTest.java` — 116 checks: built jar loaded with RuneLite's real sideloaded `PluginClassLoader` (every class loads, `@PluginDescriptor(name="RuneSync")` discoverable, `@Provides RuneSyncConfig` binding present), bridge-managed embedded Quarkus startup, real Bakerisbeter seed (and no seeded Demo), static files/CSP/traversal, setup + jar download, Host guard via raw socket, sync auth/validation/oversize, two-stage sync pipeline, loot/bank/XP/equipment endpoints, activity pagination/filters, graceful stop without `System.exit`, port release + restart in the same plugin, and persistence verified by a fresh child JVM process.
+- `tests/js/` — 11 Node tests for shared frontend logic (including tests/fixtures/rich-profile.json).
+- `tests/e2e/run.mjs` — 26 Playwright checks against the website served by the built plugin jar (`java -jar plugin/build/runesync.jar` with a temp data dir and random port). It creates the "Adventurer" test profile through the public sync API from `tests/fixtures/rich-{profile,trackers}.json` (never seeded), takes desktop + mobile screenshots and checks for console errors.
 
 ## Known limits
 
 - Paper-doll equipment instead of 3D GLB models.
 - Live loot needs RuneLite's Loot Tracker plugin enabled; imported history is aggregate-only.
-- Quarkus cannot restart in the same classloader (port change requires RuneLite restart).
+- Stopping and starting the embedded server loads a fresh classloader each time; changing the **port** setting still requires a RuneLite restart. Starting takes a few seconds while Quarkus boots.
 - Hot-reloading the large jar on RuneLite Mobile is slower than small plugins because every class in the jar is scanned.
 - Jar bytes differ slightly between builds due to zip timestamps; the server computes its SHA-256 live.

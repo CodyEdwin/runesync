@@ -41,7 +41,7 @@ fi
 JAVAC="${JAVAC:-${JAVA_HOME:+$JAVA_HOME/bin/}javac}"
 JAVA="${JAVA:-$(dirname "$JAVAC")/java}"
 PLUGIN_JAR="$HERE/plugin/build/runesync.jar"
-RUNNER_JAR="$HERE/plugin/target/runesync-2.0.0-runner.jar"
+RUNNER_JAR="$HERE/plugin/target/runesync-2.1.0-runner.jar"
 TEST_OUT="$HERE/tests/build/classes"
 
 echo "== Compile Java tests =="

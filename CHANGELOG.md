@@ -2,6 +2,25 @@
 
 All notable changes to RuneSync (formerly RuneProgress) are documented here. The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and the project uses [Semantic Versioning](https://semver.org/).
 
+## [2.1.0] — 2026-12-22
+
+### Added
+
+- **Stop/Start server in the RuneSync sidebar panel**: stopping shuts down the embedded Quarkus server and releases its port/memory immediately while RuneLite keeps running; the choice persists across RuneLite restarts via `~/.runelite/runesync/server-stopped` until you press **Start server**. While stopped, open/sync buttons are disabled and captured loot stays queued; auto-sync is skipped. Starting reloads `runesync-app.jar` in a fresh classloader and reopens the same H2 database (verified by a new stop → port release → restart contract test).
+- **Flicker and layout fixes for RuneLite Mobile**: removed direct `paintImmediately` painting of the sidebar/window (it painted outside Swing's double buffer and the screen lock, so the Android blitter could copy half-drawn panels), stopped the 4 Hz blanket sidebar repaint and drag-event full-sidebar repaints by default, and synchronized the GPU canvas read-back draw with `CTCScreen.SCREEN_LOCK`.
+- **Fixed RuneLite panel height leak**: the RuneSync sidebar panel now uses RuneLite's standard scrollable `PluginPanel` wrapper instead of a fixed 600 px panel height, so it can no longer inflate the sidebar/game panel by 15 px (game canvas back to 1200×600 instead of 1200×615 on a 1278×600 virtual screen).
+- **Pages snapshot** (`scripts/build_pages.mjs`, `scripts/test_pages.mjs`) now bakes only the real Bakerisbeter profile into a static read-only snapshot; wording no longer calls it a demo.
+
+### Removed
+
+- **Synthetic Demo profile**: no longer seeded, bundled, shown on the home dashboard, or referenced by frontend/tests/docs. Existing databases have the legacy seeded `Demo` row (and all its tracker rows) deleted on startup; a real player who synced a character named Demo is left untouched. `seed/` now contains only `bakerisbeter.json`, `prices.json` and `icons/`; the old showcase data lives on only as test-only fixtures under `tests/fixtures/` used by JS/E2E tests.
+
+### Changed
+
+- Version 2.1.0 (plugin jar, embedded server, website endpoints/E2E fixture sync).
+- RuneLite Mobile launcher build 0.6.12 (versionCode 30000612) carrying the sidebar flicker fixes; see the runelite-mobile repo/APK.
+- Logic tests 85 checks; contract tests 116 checks (including stop/start/port-release and no-Demo assertions); 11 JS tests; 26 E2E checks with the API-synced "Adventurer" test fixture.
+
 ## [2.0.0] — 2026-12-22
 
 RuneSync is now a single self-contained RuneLite plugin: the tracker website, API and database run **inside RuneLite** on an embedded **Quarkus 3.40.2** server. No separate Python/Node server is needed.
