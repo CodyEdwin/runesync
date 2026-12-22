@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="RuneProgress logo">
+  <defs>
+    <radialGradient id="bg" cx="50%" cy="34%" r="75%">
+      <stop offset="0" stop-color="#4a351c"/>
+      <stop offset=".55" stop-color="#211912"/>
+      <stop offset="1" stop-color="#0b0a09"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff0b3"/>
+      <stop offset=".4" stop-color="#f6b13d"/>
+      <stop offset="1" stop-color="#a8560d"/>
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="12" fill="url(#bg)" stroke="#6b4a1d" stroke-width="2.5"/>
+  <circle cx="32" cy="32" r="21" fill="none" stroke="url(#gold)" stroke-width="2.5"/>
+  <circle cx="32" cy="32" r="17" fill="#120e0a" stroke="#4a3217" stroke-width="1.5"/>
+  <path d="M19 38 L30 17 L34 17 L45 38 L38.5 38 L36 32.6 L28 32.6 L25.5 38 Z M29.6 27.8 L34.4 27.8 L32 22.4 Z" fill="url(#gold)"/>
+  <path d="M32 43 L36 47 L32 51 L28 47 Z" fill="#ff981f"/>
+</svg>

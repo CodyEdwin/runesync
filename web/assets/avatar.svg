@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 240" role="img" aria-label="Adventurer portrait">
+  <defs>
+    <radialGradient id="halo" cx="50%" cy="42%" r="58%">
+      <stop offset="0" stop-color="#5b3d18" stop-opacity=".95"/>
+      <stop offset=".55" stop-color="#22180f" stop-opacity=".85"/>
+      <stop offset="1" stop-color="#0c0b0a" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#ffe6a0"/>
+      <stop offset=".45" stop-color="#eaa233"/>
+      <stop offset="1" stop-color="#8f4a0d"/>
+    </linearGradient>
+    <linearGradient id="steel" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#c8d4e4"/>
+      <stop offset=".5" stop-color="#7d8ea7"/>
+      <stop offset="1" stop-color="#435067"/>
+    </linearGradient>
+    <linearGradient id="steelDark" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#6d7d96"/>
+      <stop offset="1" stop-color="#2c3648"/>
+    </linearGradient>
+    <radialGradient id="rune" cx="50%" cy="50%" r="50%">
+      <stop offset=".72" stop-color="#ff981f" stop-opacity="0"/>
+      <stop offset=".9" stop-color="#ff981f" stop-opacity=".35"/>
+      <stop offset="1" stop-color="#ffb347" stop-opacity="0"/>
+    </radialGradient>
+    <filter id="glow" x="-40%" y="-40%" width="180%" height="180%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+  </defs>
+
+  <circle cx="120" cy="118" r="112" fill="url(#rune)"/>
+  <circle cx="120" cy="118" r="94" fill="none" stroke="#3a2c1b" stroke-width="2" stroke-dasharray="3 7"/>
+  <circle cx="120" cy="118" r="84" fill="none" stroke="#ff981f" stroke-opacity=".45" stroke-width="1.5"/>
+  <circle cx="120" cy="112" r="78" fill="url(#halo)"/>
+
+  <!-- shoulders -->
+  <path d="M52 228 C56 185 84 166 120 166 C156 166 184 185 188 228 Z" fill="#1a2231"/>
+  <path d="M68 228 C72 196 92 180 104 176 L120 188 L136 176 C148 180 168 196 172 228 Z" fill="url(#steelDark)"/>
+  <path d="M104 176 L120 188 L136 176 L130 168 L120 174 L110 168 Z" fill="url(#gold)"/>
+
+  <!-- neck guard -->
+  <path d="M84 142 L156 142 L162 174 L140 188 L120 176 L100 188 L78 174 Z" fill="#334055"/>
+  <path d="M86 158 L154 158 L148 176 L120 168 L92 176 Z" fill="#202b3c"/>
+
+  <!-- helmet base -->
+  <path d="M76 98 C76 56 96 34 120 34 C144 34 164 56 164 98 L160 134 C152 152 138 160 120 160 C102 160 88 152 80 134 Z" fill="url(#steel)"/>
+  <!-- left highlight -->
+  <path d="M84 96 C84 62 98 44 114 40 C102 56 98 78 99 116 L94 134 Z" fill="#e7eef8" opacity=".55"/>
+  <!-- gold crest -->
+  <path d="M114 34 L126 34 L132 52 L127 110 L120 122 L113 110 L108 52 Z" fill="url(#gold)"/>
+  <path d="M120 42 L124 54 L122 104 L120 108 L118 104 L116 54 Z" fill="#fff3c4" opacity=".65"/>
+  <!-- brow band -->
+  <path d="M77 96 C94 88 146 88 163 96 L161 108 C146 101 94 101 79 108 Z" fill="url(#gold)"/>
+  <path d="M79 108 C94 101 146 101 161 108 L160 114 C146 108 94 108 80 114 Z" fill="#7e420c"/>
+  <!-- visor opening -->
+  <path d="M86 112 C102 106 138 106 154 112 L150 140 C138 148 102 148 90 140 Z" fill="#0c0f15"/>
+  <!-- eyes -->
+  <rect x="97" y="122" width="16" height="5" rx="2" fill="#ffb347" filter="url(#glow)"/>
+  <rect x="127" y="122" width="16" height="5" rx="2" fill="#ffb347" filter="url(#glow)"/>
+  <!-- cheek guards -->
+  <path d="M80 110 L94 113 L96 142 L82 136 Z" fill="url(#gold)"/>
+  <path d="M160 110 L146 113 L144 142 L158 136 Z" fill="url(#gold)"/>
+  <path d="M94 148 C102 154 110 156 120 156 C130 156 138 154 146 148 L140 156 C132 160 108 160 100 156 Z" fill="#c8d4e4" opacity=".3"/>
+
+  <!-- sparkles -->
+  <g fill="#ffd36b">
+    <circle cx="44" cy="70" r="2.2" opacity=".9"/>
+    <circle cx="196" cy="86" r="1.8" opacity=".8"/>
+    <circle cx="178" cy="46" r="1.4" opacity=".65"/>
+    <circle cx="62" cy="116" r="1.3" opacity=".55"/>
+    <path d="M190 124 l2 5 5 2 -5 2 -2 5 -2 -5 -5 -2 5 -2 z" opacity=".7"/>
+    <path d="M48 142 l1.5 3.5 3.5 1.5 -3.5 1.5 -1.5 3.5 -1.5 -3.5 -3.5 -1.5 3.5 -1.5 z" opacity=".6"/>
+  </g>
+</svg>

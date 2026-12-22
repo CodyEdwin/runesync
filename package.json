@@ -6,11 +6,12 @@
   "type": "module",
   "scripts": {
     "test": "node --test tests/js/",
-    "test:e2e": "playwright test",
+    "test:e2e": "node tests/e2e/run.mjs",
     "export:game-data": "node scripts/import/export_game_data.mjs"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.1",
-    "esbuild": "^0.28.2"
+    "esbuild": "^0.28.2",
+    "playwright": "^1.66.1"
   }
 }
