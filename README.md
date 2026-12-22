@@ -147,8 +147,8 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). API summary is in tha
 ## Testing
 
 ```sh
-./scripts/test.sh          # Python (68 tests) + JS node:test + plugin build & Java logic tests
-./scripts/test.sh e2e      # above + Playwright browser E2E (25 checks + screenshots)
+./scripts/test.sh          # Python (70 tests) + JS node:test + plugin build & Java logic tests
+./scripts/test.sh e2e      # above + Playwright browser E2E (26 checks + screenshots)
 ```
 
 - `npm install` once and `npx playwright install chromium` for the browser tests. Node is only needed for JS/E2E tests.
@@ -160,7 +160,7 @@ More detail: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). API summary is in tha
 
 - Everything stays local: no analytics, no CDN scripts, no external fonts at runtime. The only outbound requests are optional OSRS Wiki price refreshes and on-demand item icon fetches from RuneProfile's public icon CDN (cached locally).
 - Sync is authenticated with a generated key via `X-API-Key` (constant-time compare); bodies are limited to 2 MiB and validated field-by-field.
-- Sync Setup only reveals the key to loopback clients; if you bind to `0.0.0.0`, LAN clients get only a hint and must read `data/config.json` on the host.
+- Sync Setup only reveals the key to loopback clients; if you bind to `0.0.0.0`, LAN clients get only a hint and must read `data/config.json` on the host. When bound to loopback, requests whose `Host` header is not a loopback name (for example a DNS-rebinding page pointing its own domain at `127.0.0.1`) are rejected with `403 host_not_allowed`.
 - The SPA is served with a strict CSP (`script-src 'self'`), `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY` and no CORS headers.
 - The plugin never logs the sync key or payloads and only sends data to the configured Endpoint URL.
 - Auto-login or account actions are intentionally out of scope.

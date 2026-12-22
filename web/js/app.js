@@ -184,6 +184,16 @@ async function handleRoute(route) {
   }
 }
 
+// The plugin's panel links to /#setup ("Open Sync Setup"). Consume the fragment
+// so the Sync Setup drawer opens and the same link keeps working afterwards.
+function openSetupFromHash() {
+  if (window.location.hash !== "#setup") return;
+  window.history.replaceState(null, "", window.location.pathname + window.location.search);
+  if (drawers && !drawers.isOpen("setup")) {
+    drawers.open("setup", rail && rail.buttons ? rail.buttons.setup || null : null);
+  }
+}
+
 function handleRailAction(name) {
   if (name === "about") openAboutModal(app);
   else if (drawers) drawers.toggle(name, rail.buttons[name] || null);
@@ -208,6 +218,8 @@ async function boot() {
     });
     state.booted = true;
     await handleRoute(parseLocation());
+    openSetupFromHash();
+    window.addEventListener("hashchange", openSetupFromHash);
   } catch (error) {
     console.error("Boot failed", error);
     clear(root).append(renderFatal(error));

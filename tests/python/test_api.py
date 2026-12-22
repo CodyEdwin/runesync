@@ -195,6 +195,37 @@ class ApiHttpTests(unittest.TestCase):
         self.assertIsNone(non_local["apiKey"])
         self.assertTrue(non_local["apiKeyHint"].startswith("…"))
 
+    def test_host_header_validation_blocks_dns_rebinding(self):
+        # A loopback-only server must reject foreign Host headers on every
+        # route (DNS rebinding), including the setup endpoint with the key.
+        for host in ["evil.example:8765", "evil.example", "127.0.0.1.evil.example:8765", "localhost.evil.example"]:
+            status, _, raw = self.request("GET", "/api/setup", headers={"Host": host})
+            self.assertEqual(status, 403, host)
+            self.assertNotIn(TEST_KEY.encode(), raw)
+            self.assertEqual(json.loads(raw)["code"], "host_not_allowed")
+            status, _, _ = self.request("GET", "/api/profiles", headers={"Host": host})
+            self.assertEqual(status, 403, host)
+            status, _, _ = self.request("GET", "/", headers={"Host": host})
+            self.assertEqual(status, 403, host)
+
+        # Legitimate loopback Host names keep working, with and without port.
+        for host in [f"127.0.0.1:{self.port}", f"localhost:{self.port}", f"[::1]:{self.port}", "127.0.0.1"]:
+            status, _, raw = self.request("GET", "/api/setup", headers={"Host": host})
+            self.assertEqual(status, 200, host)
+            payload = json.loads(raw)
+            self.assertEqual(payload["apiKey"], TEST_KEY, host)
+            self.assertTrue(payload["syncUrl"].startswith(f"http://{host}/"), host)
+
+        # Defense in depth at the API layer: a foreign Host on a loopback-bound
+        # server never reveals the key and is not echoed into origin URLs.
+        response = self.harness.app.api.handle("GET", "/api/setup", {"Host": "evil.example:8765"}, client_ip="127.0.0.1")
+        self.assertEqual(response.status, 200)
+        direct = json.loads(response.body)
+        self.assertIsNone(direct["apiKey"])
+        self.assertEqual(direct["endpoint"], "http://127.0.0.1:8765")
+        self.assertEqual(direct["syncUrl"], "http://127.0.0.1:8765/api/sync")
+        self.assertNotIn("evil.example", response.body.decode())
+
     def test_plugin_download_and_item_icons(self):
         jar_path = self.harness.app.settings.resolved_plugin_jar
         status, headers, body = self.request("GET", "/api/plugin/runeprogress.jar")

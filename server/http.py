@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any
 from urllib.parse import unquote, urlsplit
 
-from .api import Api, MAX_BODY_BYTES, Response, error_response, json_response
+from .api import Api, MAX_BODY_BYTES, Response, error_response, hostname_from_header, is_loopback_hostname, json_response
 from .errors import ApiError
 
 LOGGER = logging.getLogger("runeprogress.http")
@@ -75,7 +75,15 @@ class RuneProgressRequestHandler(BaseHTTPRequestHandler):
         client_ip = self.client_address[0] if self.client_address else "127.0.0.1"
 
         try:
-            if split.path == "/api" or split.path.startswith("/api/"):
+            if not self._host_allowed(app):
+                # A loopback-only server must only answer requests addressed to
+                # a loopback Host name. This blocks DNS-rebinding pages that
+                # point their own hostname at 127.0.0.1 and try to read the
+                # API (including the sync key from /api/setup).
+                response = error_response(
+                    ApiError(403, "host_not_allowed", "Requests to this local server must use a loopback Host name")
+                )
+            elif split.path == "/api" or split.path.startswith("/api/"):
                 response = self._handle_api(app.api, method, raw_path, client_ip)
             else:
                 response = self._handle_static(app, method, split.path)
@@ -86,6 +94,15 @@ class RuneProgressRequestHandler(BaseHTTPRequestHandler):
             response = error_response(ApiError(500, "internal_error", "Internal server error"))
 
         self._send(method, split.path, response)
+
+    def _host_allowed(self, app: Any) -> bool:
+        settings = app.settings
+        if not settings.is_loopback:
+            return True
+        hostname = hostname_from_header(self.headers.get("Host", ""))
+        if not hostname:
+            return False
+        return is_loopback_hostname(hostname) or hostname == settings.host.strip().lower()
 
     def _handle_api(self, api: Api, method: str, raw_path: str, client_ip: str) -> Response:
         body = b""

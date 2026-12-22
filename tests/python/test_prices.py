@@ -56,6 +56,48 @@ class PriceServiceTests(unittest.TestCase):
         merged = build_price_items(mapping, latest, {"6570": {"n": "Fire cape", "p": 0, "a": 0}})
         self.assertEqual(merged["6570"]["n"], "Fire cape")
 
+        # Items present in mapping but missing/empty in /latest keep their prior price and alch.
+        prior = {
+            "4151": {"n": "Abyssal whip", "p": 650000, "a": 72000},
+            "2": {"n": "Cannonball", "p": 250, "a": 3},
+        }
+        partial_latest = {"data": {"4151": {"high": None, "low": None}, "995": {"high": None, "low": None}}}
+        kept = build_price_items(mapping, partial_latest, prior)
+        self.assertEqual(kept["4151"]["p"], 650000)
+        self.assertEqual(kept["4151"]["a"], 72000)
+        self.assertEqual(kept["2"]["p"], 250)
+        self.assertEqual(kept["2"]["a"], 3)
+        self.assertEqual(kept["995"]["p"], 1)
+        # Without prior data the price legitimately stays 0; low still beats nothing.
+        fresh = build_price_items(mapping, {"data": {"2": {"high": None, "low": 260}}})
+        self.assertEqual(fresh["2"]["p"], 260)
+        self.assertEqual(fresh["4151"]["p"], 0)
+
+    def test_refresh_rejects_empty_payloads_and_keeps_cache(self):
+        seed_price = PriceService(seed_path=self.seed_path, cache_path=self.cache_path, now_epoch=lambda: 0).price(4151)
+        self.assertGreater(seed_price, 100_000)
+
+        def empty_latest(url):
+            if "mapping" in url:
+                return [{"id": 4151, "name": "Abyssal whip", "highalch": 72000}]
+            return {"data": {}}
+
+        svc = PriceService(seed_path=self.seed_path, cache_path=self.cache_path, fetch_json=empty_latest, now_epoch=lambda: time.time() + 3600)
+        self.assertFalse(svc.refresh(force=True))
+        self.assertEqual(svc.price(4151), seed_price)
+        self.assertTrue(svc.name(4151))
+        self.assertIn("empty", svc.status()["lastError"].lower())
+        self.assertFalse(self.cache_path.exists())
+
+        def empty_mapping(url):
+            if "mapping" in url:
+                return []
+            return {"data": {"4151": {"high": 1, "low": 1}}}
+
+        svc2 = PriceService(seed_path=self.seed_path, cache_path=self.cache_path, fetch_json=empty_mapping, now_epoch=lambda: time.time() + 3600)
+        self.assertFalse(svc2.refresh(force=True))
+        self.assertEqual(svc2.price(4151), seed_price)
+
     def test_refresh_updates_prices_writes_cache_and_handles_failure(self):
         calls = []
 

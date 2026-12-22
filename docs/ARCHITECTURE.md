@@ -162,7 +162,7 @@ Error shape: `{"error": "message", "code": "code", "field": "optional.field"}`.
 ## Security model
 
 - Single-user, local-first: one shared sync key protects all write access (`POST /api/sync`); read APIs and static files are unauthenticated.
-- Binding to loopback is the default. On `0.0.0.0`, `/api/setup` reveals the key only if the peer address is loopback; real LAN clients receive `apiKey: null` and a 4-char hint. They can still view the site; writes still require the key.
+- Binding to loopback is the default. On a loopback bind, the HTTP layer rejects any request whose `Host` header hostname is not `localhost`, `::1`, `127.0.0.0/8` or the configured bind host with `403 host_not_allowed` (and `/api/setup` independently ignores foreign Host headers), which blocks DNS-rebinding pages that resolve their own domain to `127.0.0.1`. On `0.0.0.0`, `/api/setup` reveals the key only if the peer address is loopback; real LAN clients receive `apiKey: null` and a 4-char hint. They can still view the site; writes still require the key.
 - No CORS headers; browsers on other origins cannot read API responses. CSP blocks inline/remote scripts.
 - The plugin stores the key in RuneLite config as a secret item and sends it only in the `X-API-Key` header to the configured endpoint; logs never include it or payloads.
 - HTML is built with DOM text nodes (no interpolation of untrusted data into `innerHTML`).
@@ -180,5 +180,5 @@ Error shape: `{"error": "message", "code": "code", "field": "optional.field"}`.
 - **Loot Tracker plugin required.** Live drops depend on RuneLite's built-in Loot Tracker emitting `LootReceived`; if it is disabled, existing history import still works but new live drops are not seen.
 - **Collection log auto-read is best-effort across game updates.** Numeric widget/script IDs are pinned in `RuneProgressPlugin.java`; if Jagex changes them, browsing pages manually or notifications still capture items. The gamevals in the code are documented with names for easy updating.
 - **Imported loot history is aggregate only.** RuneLite's saved history doesn't contain individual event timestamps, so it contributes to totals/item breakdown while live events populate the drop timeline.
-- **Prices:** GE "value" uses the high price when available, else low, else 0 (coins = 1 gp); untradeables with no GE price show "No GE value" but keep alch value. Values are refreshed automatically when online; use **Refresh prices** for an immediate update.
+- **Prices:** GE "value" uses the high price when available, else low, else 0 (coins = 1 gp); untradeables with no GE price show "No GE value" but keep alch value. A refresh keeps the previous price/alch for items with no current quote and rejects empty API payloads instead of wiping the cache. Values are refreshed automatically when online; use **Refresh prices** for an immediate update.
 - **Bakerisbeter seed** is the real public snapshot; tracker pages stay empty until your own plugin syncs (by design — no fabricated data on the real profile).

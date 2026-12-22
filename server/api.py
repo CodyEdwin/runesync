@@ -164,12 +164,21 @@ class Api:
 
     def _setup(self, headers: Mapping[str, str], client_ip: str) -> Response:
         host_header = headers.get("host", "")
-        if HOST_HEADER_RE.fullmatch(host_header):
+        host_allowed = True
+        if host_header:
+            hostname = hostname_from_header(host_header)
+            host_allowed = bool(HOST_HEADER_RE.fullmatch(host_header)) and hostname != ""
+            if host_allowed and self.settings.is_loopback and not is_loopback_hostname(hostname):
+                host_allowed = False
+        if host_allowed and host_header:
             origin = f"http://{host_header}"
         else:
-            origin = f"http://{self.settings.host}:{self.settings.port}"
-        loopback_client = _is_loopback(client_ip)
-        key = self.config_store.sync_key()
+            fallback_host = self.settings.host
+            if fallback_host in ("0.0.0.0", "::", ""):
+                fallback_host = "127.0.0.1"
+            if ":" in fallback_host and not fallback_host.startswith("["):
+                fallback_host = f"[{fallback_host}]"
+            origin = f"http://{fallback_host}:{self.settings.port}"
         jar_path = self.settings.resolved_plugin_jar
         jar_available = jar_path.is_file()
         sha256 = None
@@ -178,9 +187,11 @@ class Api:
             raw = jar_path.read_bytes()
             jar_size = len(raw)
             sha256 = hashlib.sha256(raw).hexdigest()
-        # Only reveal the key to loopback clients. A LAN browser (when the
-        # server is bound to 0.0.0.0) gets a hint and must read config.json on
-        # the host machine.
+        # Only reveal the key to loopback clients (and never to a request whose
+        # Host header does not belong to this loopback-only server). A LAN
+        # browser gets a hint and must read config.json on the host machine.
+        key = self.config_store.sync_key()
+        loopback_client = _is_loopback(client_ip) and host_allowed
         revealed_key: str | None = key if loopback_client else None
         payload = {
             "service": "RuneProgress",
@@ -361,3 +372,23 @@ class Api:
 
 def _is_loopback(ip: str) -> bool:
     return ip in ("127.0.0.1", "::1", "localhost") or ip.startswith("127.") or ip.startswith("::ffff:127.")
+
+
+def hostname_from_header(value: str) -> str:
+    """Extract the lowercase hostname from an HTTP Host header value."""
+    host = (value or "").strip().lower()
+    if not host:
+        return ""
+    if host.startswith("["):
+        end = host.find("]")
+        return host[1:end] if end > 1 else ""
+    return host.split(":", 1)[0]
+
+
+def is_loopback_hostname(hostname: str) -> bool:
+    """True for localhost / 127.0.0.0/8 / ::1 Host names."""
+    name = (hostname or "").strip().lower()
+    if name in ("localhost", "::1"):
+        return True
+    parts = name.split(".")
+    return len(parts) == 4 and parts[0] == "127" and all(part.isdigit() and 0 <= int(part) <= 255 for part in parts[1:])

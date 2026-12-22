@@ -278,6 +278,24 @@ async function main() {
     await page.keyboard.press("Escape");
   });
 
+  await step("/#setup deep link (plugin Open Sync Setup button) opens the Sync Setup drawer", async () => {
+    await page.goto(`${base}/#setup`, { waitUntil: "networkidle" });
+    await page.waitForSelector(".drawer .setup-card");
+    assertEqual(await page.locator(".drawer .setup-card").count(), 3, "setup cards via hash link");
+    assert(!page.url().includes("#setup"), "hash consumed from URL");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".drawer", { state: "detached" });
+    // Setting the hash again on the already-open app re-opens the drawer.
+    await page.evaluate(() => {
+      window.location.hash = "#setup";
+    });
+    await page.waitForSelector(".drawer .setup-card");
+    const endpointValue = await page.locator(".setup-card").first().locator(".copy-row input").first().inputValue();
+    assertEqual(endpointValue, `http://127.0.0.1:${port}/api/sync`, "endpoint URL after hash link");
+    await page.keyboard.press("Escape");
+    await page.waitForSelector(".drawer", { state: "detached" });
+  });
+
   // ------------------------------------------------------------------- Demo
   await step("Demo profile: paper-doll gear view, toggle and recent panels", async () => {
     await page.goto(`${base}/Demo`, { waitUntil: "networkidle" });

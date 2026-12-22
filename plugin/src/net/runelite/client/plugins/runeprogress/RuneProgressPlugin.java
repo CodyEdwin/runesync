@@ -187,6 +187,7 @@ public class RuneProgressPlugin extends Plugin
 	private volatile int lastCollectionTick = -1;
 	private volatile boolean historyImported = false;
 	private volatile long lastAutoSyncAt = 0L;
+	private volatile long lastAutoAttemptAt = 0L;
 	private volatile String lastUsername = null;
 
 	// ------------------------------------------------------------------ lifecycle
@@ -723,10 +724,14 @@ public class RuneProgressPlugin extends Plugin
 			}
 			long intervalMs = Math.max(5, config.autoSyncMinutes()) * 60_000L;
 			long now = System.currentTimeMillis();
-			if (lastAutoSyncAt > 0 && now - lastAutoSyncAt < intervalMs)
+			// Gate on the last attempt as well as the last success so an offline
+			// server is not retried every 20-second tick all session long.
+			long last = Math.max(lastAutoAttemptAt, lastAutoSyncAt);
+			if (last > 0 && now - last < intervalMs)
 			{
 				return;
 			}
+			lastAutoAttemptAt = now;
 			clientThread.invokeLater(() ->
 			{
 				if (!config.autoSync() || !isLoggedIn())

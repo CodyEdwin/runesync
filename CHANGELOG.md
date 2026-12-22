@@ -21,11 +21,13 @@ First complete local release.
 - **Seeds**: real Bakerisbeter snapshot from runeprofile.com (2026-12-21) and a separate synthetic Demo profile with rich loot, bank, equipment and XP showcase data.
 - **Ops tooling**: `run.py`, `run.sh`, `scripts/start.sh|stop.sh|status.sh|logs.sh|test.sh`, health-checked background start, pid file, log file, `0600` config.
 - **Docs**: README, architecture/API reference, plugin guide, attribution, screenshots.
-- **Tests**: 68 Python tests, JS `node:test` unit tests, 64-check Java logic test, cross-language Java-client → live-server contract test, 25-check Playwright E2E suite with desktop/mobile screenshots.
+- **Tests**: 70 Python tests, 11 JS `node:test` unit tests, 65-check Java logic test, cross-language Java-client → live-server contract test, 26-check Playwright E2E suite with desktop/mobile screenshots.
 
 ### Security
 
 - Sync key generated on first start, constant-time compared; never revealed to non-loopback clients; stored with owner-only permissions.
+- Loopback-bound servers reject non-loopback `Host` headers (`403 host_not_allowed`) to block DNS-rebinding reads of `/api/setup` and other APIs; the setup endpoint never reflects a foreign Host into URLs.
+- Price refreshes preserve prior prices for items missing from `/latest` and reject empty payloads rather than wiping the offline cache.
 - 2 MiB body limit, media-type check, field-level validation, safe static file resolution, CSP and security headers, no CORS.
 
 ### Known limitations

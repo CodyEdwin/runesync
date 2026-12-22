@@ -18,7 +18,7 @@ import time
 import urllib.error
 import urllib.request
 from pathlib import Path
-from typing import Any, Callable
+from typing import Any, Callable, Mapping
 
 from .util import utc_now
 
@@ -64,14 +64,29 @@ def build_price_items(mapping_payload: Any, latest_payload: Any, existing_names:
             if item_id <= 0 or not entry.get("name"):
                 continue
             key = str(item_id)
+            prior = existing_names.get(key) if isinstance(existing_names, Mapping) else None
             quote = latest.get(key) or {}
             high = int(quote.get("high") or 0) if isinstance(quote, dict) else 0
             low = int(quote.get("low") or 0) if isinstance(quote, dict) else 0
-            price = 1 if item_id == COINS_ID else (high if high > 0 else low)
+            prior_price = int(prior.get("p", 0) or 0) if isinstance(prior, Mapping) else 0
+            if item_id == COINS_ID:
+                price = 1
+            elif high > 0:
+                price = high
+            elif low > 0:
+                price = low
+            else:
+                # The latest endpoint omits quotes for illiquid or recently
+                # untraded items; keep the previously known price rather than
+                # zeroing it out.
+                price = max(0, prior_price)
+            alch = int(entry.get("highalch") or 0)
+            if alch <= 0 and isinstance(prior, Mapping):
+                alch = max(0, int(prior.get("a", 0) or 0))
             items[key] = {
                 "n": str(entry["name"]),
                 "p": int(price),
-                "a": int(entry.get("highalch") or 0),
+                "a": int(alch),
             }
     items[str(COINS_ID)] = {"n": "Coins", "p": 1, "a": 1}
     return items
@@ -205,6 +220,11 @@ class PriceService:
         try:
             mapping_payload = self._fetch_json(MAPPING_URL)
             latest_payload = self._fetch_json(LATEST_URL)
+            latest_data = latest_payload.get("data") if isinstance(latest_payload, dict) else None
+            if not isinstance(mapping_payload, list) or not mapping_payload or not isinstance(latest_data, dict) or not latest_data:
+                # An empty/partial-success response (e.g. proxy error page or
+                # {"data": {}}) must not wipe the working price cache.
+                raise ValueError("price API returned an empty payload")
             with self._lock:
                 names = {
                     key: {"n": entry["n"], "p": entry["p"], "a": entry["a"]}
