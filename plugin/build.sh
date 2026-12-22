@@ -68,18 +68,25 @@ if [ ! -f "$UBER" ]; then
     exit 1
 fi
 
-# 2. RuneLite plugin classes compiled against the RuneLite jar and the Quarkus app jar.
+# 2. RuneLite plugin classes, compiled against the RuneLite jar only. RuneLite's sideloaded plugin
+#    loader loads every class in the plugin jar and aborts if any class fails, so the plugin jar
+#    must contain only these small RuneLite-facing classes; the Quarkus app is nested instead.
 CLASSES="$HERE/target/plugin-classes"
 rm -rf "$CLASSES"
 mkdir -p "$CLASSES"
 find "$HERE/src/plugin/java" -name '*.java' | sort > "$HERE/target/plugin-sources.txt"
-"$JAVAC" --release 17 -encoding UTF-8 -nowarn -cp "$RL:$UBER" -d "$CLASSES" @"$HERE/target/plugin-sources.txt"
+"$JAVAC" --release 17 -encoding UTF-8 -nowarn -cp "$RL" -d "$CLASSES" @"$HERE/target/plugin-sources.txt"
 
-# 3. Merge the plugin classes into the runnable plugin jar.
-"$JAR" uf "$UBER" -C "$CLASSES" .
-mkdir -p "$HERE/build"
-cp "$UBER" "$HERE/build/runesync.jar"
-echo "Built $HERE/build/runesync.jar (RuneLite plugin + embedded Quarkus web server)"
+# 3. Assemble the plugin jar: plugin classes + nested runesync-app.jar resource.
+STAGE="$HERE/target/plugin-jar"
+rm -rf "$STAGE"
+mkdir -p "$STAGE" "$HERE/build"
+cp -R "$CLASSES/." "$STAGE/"
+cp "$UBER" "$STAGE/runesync-app.jar"
+MANIFEST="$HERE/target/plugin-manifest.mf"
+printf 'Manifest-Version: 1.0\nImplementation-Title: RuneSync\nImplementation-Version: 2.0.0\nMain-Class: net.runelite.client.plugins.runesync.RuneSyncBridge\n\n' > "$MANIFEST"
+"$JAR" cfm "$HERE/build/runesync.jar" "$MANIFEST" -C "$STAGE" .
+echo "Built $HERE/build/runesync.jar (RuneLite plugin + nested Quarkus app jar)"
 if command -v sha256sum >/dev/null 2>&1; then
     sha256sum "$HERE/build/runesync.jar"
 fi

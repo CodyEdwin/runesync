@@ -129,10 +129,12 @@ RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh      # desktop RuneLite jar
 What `build.sh` does:
 
 1. `mvn package` builds the Quarkus 3.40.2 application as an uber-jar (`plugin/target/runesync-2.0.0-runner.jar`). Quarkus is pinned to **3.40.2** (Java 17 bytecode) because RuneLite Mobile's bundled runtime is Java 17; Quarkus 4 requires Java 21. The website (`web/`) and seeds (`seed/`) are packaged as resources from the repo root.
-2. The RuneLite plugin classes (`plugin/src/plugin/java`) are compiled with `javac --release 17` against the RuneLite jar and the Quarkus app jar, then merged into the runnable jar.
+2. The RuneLite plugin classes (`plugin/src/plugin/java`) are compiled with `javac --release 17` against the RuneLite jar only. They are packaged into the outer plugin jar together with the Quarkus app jar as a **nested** `runesync-app.jar` resource. RuneLite loads *every* class in a sideloaded jar and aborts if any fails, so the outer jar holds only the ~15 small RuneLite-facing classes; the bridge extracts `runesync-app.jar` to `~/.runelite/runesync/cache/` and boots it in its own classloader.
 3. The result is copied to `plugin/build/runesync.jar` with its SHA-256 printed.
 
 A tested release build is committed at `plugin/dist/runesync.jar` (+ `runesync.jar.sha256`); `plugin/build/` and `plugin/target/` are not tracked.
+
+The outer plugin jar also has `Main-Class: ...RuneSyncBridge` for standalone preview.
 
 ### Preview without RuneLite
 
@@ -216,12 +218,12 @@ More detail (schema, API, sync payload, activity rules, security model): [docs/A
 ## Testing
 
 ```sh
-./scripts/test.sh          # build + 79 Java logic checks + 114 embedded-server contract checks + 11 JS tests
+./scripts/test.sh          # build + 79 Java logic checks + 118 RuneLite-scan & embedded-server contract checks + 11 JS tests
 ./scripts/test.sh e2e      # above + 26 Playwright E2E checks against the built plugin jar's website
 ```
 
 - `tests/java/.../RuneSyncLogicTest.java` — plugin helpers (pending queue, loot history import, sync response, manifest parser, panel rendering) and embedded server logic (XP math, validation, activity diffing, prices).
-- `tests/java/.../RuneSyncContractTest.java` — loads the built `runesync.jar` in a **RuneLite-like classloader** (parent classloader contains `runelite.jar`), starts the embedded Quarkus server, exercises health, seeded profiles, static site, CSP, setup, Host guard, auth/validation/oversize errors, a two-stage sync with activities/valuable drop/loot/bank/XP/equipment, idempotent replay, and persistence across a fresh JVM process.
+- `tests/java/.../RuneSyncContractTest.java` — loads the built `runesync.jar` with RuneLite's real sideloaded `PluginClassLoader`, verifies every class in the jar loads and `@PluginDescriptor(name = "RuneSync")` is found, starts the embedded Quarkus server through `RuneSyncBridge`, exercises health, seeded profiles, static site, CSP, setup, Host guard, auth/validation/oversize errors, a two-stage sync with activities/valuable drop/loot/bank/XP/equipment, idempotent replay, and persistence across a fresh JVM process.
 - `tests/js/` — shared frontend logic (XP/formatting, CA decoding, collection-log indexing, activity descriptors).
 - `tests/e2e/run.mjs` — spawns the built plugin jar on a free port with a temp data dir and drives Chromium through home, profile tabs/filters, collection log, drawers, `/#setup` deep link, gear paper-doll, Loot/Bank/XP pages, a synced JSON payload appearing in the UI, mobile layout checks and console-error checks; saves screenshots.
 - Node 20+ is only needed for JS/E2E tests (`npm install` once, and Chromium for `npx playwright install chromium`). `E2E_ARTIFACTS` overrides the screenshot folder (default `<tmp>/runesync-e2e`).

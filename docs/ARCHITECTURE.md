@@ -9,7 +9,8 @@ RuneLite client (Java 17+)
   │    │  (7797/2240/4100 + notifications), equipment (InventoryID.EQUIPMENT), bank (InventoryID.BANK),
   │    │  every LootReceived event (durable queue), RuneLite Loot Tracker history import
   │    ├─ RuneSyncPanel (sidebar) + RuneSyncConfig (config group "runesync")
-  │    └─ RuneSyncServer.start(port, dataDir)  ── starts on a daemon "runesync-server" thread
+  │    └─ RuneSyncBridge → extracts nested runesync-app.jar, loads it in its own URLClassLoader,
+  │       calls the app's RuneSyncServer.start(port, dataDir)  ── daemon "runesync-server" thread
   └─ Embedded Quarkus 3.40.2 uber-jar application
        ├─ ApiResource (/api/...)  +  StaticRoutes (web/ bundled as resources)
        ├─ AppContext (CDI wiring, seeding, price refresh)
@@ -22,13 +23,13 @@ RuneLite client (Java 17+)
 
 - `plugin/pom.xml` — Quarkus 3.40.2 platform BOM, Java 17 (`maven.compiler.release=17`), dependencies `quarkus-rest`, `quarkus-rest-jackson`, `quarkus-arc`, `com.h2database:h2`; `net.runelite:runelite:1.13.9` is `provided` (installed into the local Maven repo from the RuneLite jar by `plugin/build.sh`). `web/` and `seed/` are copied into the uber-jar as `runesync/web/...` and `runesync/seed/...`.
 - `plugin/src/main/java/.../server/` — the Quarkus application (compiled and augmented by Maven).
-- `plugin/src/plugin/java/.../runesync/` — RuneLite plugin classes, compiled separately with `javac --release 17` against the RuneLite jar + the Quarkus runner jar, then merged into the runner jar (`jar uf`). This split keeps RuneLite's `javax.inject` annotations out of Quarkus ArC's bean archive.
+- `plugin/src/plugin/java/.../runesync/` — RuneLite plugin classes, compiled separately with `javac --release 17` against the RuneLite jar only and packaged as the **outer** `runesync.jar`: ~15 plugin classes + a **nested** `runesync-app.jar` resource. RuneLite's `loadSideLoadPlugins()` does `ClassPath.from(pluginClassLoader).getAllClasses().map(ClassInfo::load)` and aborts on any failure, so the outer jar must contain only classes that load; the bridge extracts the nested app jar to `<dataDir>/cache/runesync-app.jar` and boots it in a `URLClassLoader` with platform parent. This split also keeps RuneLite's `javax.inject` annotations out of Quarkus ArC's bean archive.
 - Quarkus is pinned to **3.40.2** (class-file major 61 / Java 17) because RuneLite Mobile's runtime is Java 17; Quarkus 4.x class files require Java 21.
 - `plugin/build.sh` — installs the RuneLite jar as a Maven artifact if needed, runs `mvn package`, compiles the plugin classes, merges them and writes `plugin/build/runesync.jar`.
 
 ## Embedded server lifecycle
 
-1. `RuneSyncPlugin.startUp()` registers manual `EventBus` consumers, creates the panel, and starts `RuneSyncServer.start(port, ~/.runelite/runesync, true)` on a background thread (never blocking RuneLite's startup thread).
+1. `RuneSyncPlugin.startUp()` registers manual `EventBus` consumers, creates the panel, and calls `RuneSyncBridge.start(port, ~/.runelite/runesync, true)` on a background thread (never blocking RuneLite's startup thread). The bridge extracts the nested app jar, creates its classloader and sets `runesync.plugin.jar` so `/api/plugin/runesync.jar` serves the real outer plugin jar.
 2. `RuneSyncServer.start` sets system properties (`quarkus.http.port`, `quarkus.http.host=127.0.0.1`, `runesync.port`, `runesync.data.dir`, `runesync.price.refresh`), spawns the `runesync-server` thread, sets the thread context classloader to the plugin's classloader and calls `Quarkus.run(null, exitHandler, args)` with a **custom exit handler** (Quarkus's default handler calls `System.exit`, which would kill RuneLite when the server stops). It waits for `AppContext` to initialise and for the port to accept connections.
 3. The `StartupEvent` observer in `AppContext` initialises `ConfigStore` (creates the sync key), loads `GameData` from the bundled `web/data/game.json`, opens H2, creates `Prices`, `Icons`, `Trackers`, `Service`, seeds missing profiles (`Bakerisbeter`, `Demo`) and optionally kicks off a background price refresh.
 4. `RuneSyncServer.syncJson(payload)` validates and syncs in-process for the plugin collector. `manifestJson()` exposes the manifest for the collector. `stop()` calls `Quarkus.asyncExit(0)` and joins the server thread. Quarkus cannot be restarted in the same classloader, so a port change applies after restarting RuneLite.
@@ -181,7 +182,7 @@ Any GET/HEAD path that is not `/api` or `/api/...` is served by `StaticRoutes`: 
 ## Testing architecture
 
 - `tests/java/.../RuneSyncLogicTest.java` — 79 checks: pending queue persistence/ack, loot history importer, sync response, manifest parser, XP math, validation errors, activity diffing, price merging, panel rendering.
-- `tests/java/.../RuneSyncContractTest.java` — 114 checks: built jar loaded in a RuneLite-like classloader, embedded Quarkus startup, seeds, static files/CSP/traversal, setup + jar download, Host guard via raw socket, sync auth/validation/oversize, two-stage sync pipeline, loot/bank/XP/equipment endpoints, activity pagination/filters, graceful stop without `System.exit`, and persistence verified by a fresh child JVM process.
+- `tests/java/.../RuneSyncContractTest.java` — 118 checks: built jar loaded with RuneLite's real sideloaded `PluginClassLoader` (every class loads, `@PluginDescriptor(name="RuneSync")` discoverable), bridge-managed embedded Quarkus startup, seeds, static files/CSP/traversal, setup + jar download, Host guard via raw socket, sync auth/validation/oversize, two-stage sync pipeline, loot/bank/XP/equipment endpoints, activity pagination/filters, graceful stop without `System.exit`, and persistence verified by a fresh child JVM process.
 - `tests/js/` — 11 Node tests for shared frontend logic.
 - `tests/e2e/run.mjs` — 26 Playwright checks against the website served by the built plugin jar (`java -jar plugin/build/runesync.jar` with a temp data dir and random port), desktop + mobile screenshots, console-error checks.
 

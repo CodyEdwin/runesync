@@ -232,7 +232,7 @@ async function main() {
   const dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "runesync-pages-bake-"));
   const javaBin = process.env.JAVA || (process.env.JAVA_HOME ? path.join(process.env.JAVA_HOME, "bin", "java") : null)
     || (fs.existsSync("/usr/lib/jvm/java-21-openjdk-arm64/bin/java") ? "/usr/lib/jvm/java-21-openjdk-arm64/bin/java" : "java");
-  const server = spawn(javaBin, ["-Xmx1g", `-Drunesync.port=${port}`, `-Dquarkus.http.port=${port}`, `-Drunesync.data.dir=${dataDir}`, "-Drunesync.price.refresh=0", "-jar", JAR], { stdio: ["ignore", "ignore", "pipe"] });
+  const server = spawn(javaBin, ["-Xmx1g", `-Drunesync.port=${port}`, `-Drunesync.data.dir=${dataDir}`, "-Drunesync.price.refresh=0", "-jar", JAR], { stdio: ["ignore", "ignore", "pipe"] });
   let serverErr = "";
   server.stderr.on("data", (c) => (serverErr += c.toString()));
   try {

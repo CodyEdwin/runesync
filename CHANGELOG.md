@@ -8,6 +8,7 @@ RuneSync is now a single self-contained RuneLite plugin: the tracker website, AP
 
 ### Added
 
+- **Nested app jar for reliable sideloading**: the outer `runesync.jar` now contains only the RuneLite-facing plugin classes (~15 classes) plus a nested `runesync-app.jar` resource that `RuneSyncBridge` extracts to `~/.runelite/runesync/cache/` and boots in its own classloader. RuneLite's sideloaded loader loads every class in a jar and aborts on any failure, which a flat Quarkus uber-jar triggers (optional Netty/SmallRye classes, multi-release `META-INF/versions` entries), so the plugin never appeared in the plugin list. The contract test now uses RuneLite's real `PluginClassLoader` to scan and load every class in the jar and asserts `@PluginDescriptor(name = "RuneSync")` is discoverable (118 checks).
 - **Embedded Quarkus application inside the plugin jar** (`plugin/src/main/java/.../runesync/server/`): Quarkus REST + Jackson API, static website serving from the jar with SPA fallback, CSP and security headers, Host-header guard against DNS rebinding, embedded **H2** database, offline-first price service, icon cache and seeding — all started/stopped by the plugin.
 - **RuneSync sidebar panel**: website status and URL, seeded profile summary, **Open RuneSync website**, **Open Sync Setup** (`/#setup`) and **Open my profile**, account/status card, last-sync summary, **Sync now**, and tracker rows (pending drops, bank snapshot, worn equipment, loot history).
 - **In-process sync bridge**: the plugin's collector calls the embedded server's validation + service pipeline directly (same code path as `POST /api/sync`), while the HTTP endpoint remains for external clients with the loopback-only sync key.
@@ -16,7 +17,7 @@ RuneSync is now a single self-contained RuneLite plugin: the tracker website, AP
 - **Standalone preview helper** `scripts/run-standalone.sh` for working on the website without RuneLite.
 - `plugin/dist/runesync.jar` (+ `.sha256`) committed as the tested release snapshot; seed data moved to `seed/` and bundled as plugin resources with `web/`.
 - **Static GitHub Pages demo** (`scripts/build_pages.mjs`, `scripts/test_pages.mjs`): bakes the seeded Demo + Bakerisbeter profiles into static JSON, copies the site with a `/runesync/` base path and a fetch/history shim, and verifies it with Playwright under a Pages-like server.
-- Java test suites: `RuneSyncLogicTest` (79 checks) and `RuneSyncContractTest` (114 checks: built jar loaded in a RuneLite-like classloader, embedded Quarkus boot, HTTP contract, auth/validation/oversize errors, two-stage sync, persistence across a fresh JVM process, and embedded shutdown without `System.exit`). Playwright E2E (26 checks) now runs against the website served by the built plugin jar.
+- Java test suites: `RuneSyncLogicTest` (79 checks) and `RuneSyncContractTest` (118 checks: built jar loaded in a RuneLite-like classloader, embedded Quarkus boot, HTTP contract, auth/validation/oversize errors, two-stage sync, persistence across a fresh JVM process, and embedded shutdown without `System.exit`). Playwright E2E (26 checks) now runs against the website served by the built plugin jar.
 
 ### Changed
 

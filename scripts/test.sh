@@ -41,19 +41,20 @@ fi
 JAVAC="${JAVAC:-${JAVA_HOME:+$JAVA_HOME/bin/}javac}"
 JAVA="${JAVA:-$(dirname "$JAVAC")/java}"
 PLUGIN_JAR="$HERE/plugin/build/runesync.jar"
+RUNNER_JAR="$HERE/plugin/target/runesync-2.0.0-runner.jar"
 TEST_OUT="$HERE/tests/build/classes"
 
 echo "== Compile Java tests =="
 rm -rf "$TEST_OUT"
 mkdir -p "$TEST_OUT"
 find "$HERE/tests/java" -name '*.java' | sort > "$HERE/tests/build/sources.txt"
-"$JAVAC" --release 17 -encoding UTF-8 -nowarn -cp "$RL_JAR:$PLUGIN_JAR" -d "$TEST_OUT" @"$HERE/tests/build/sources.txt"
-CP="$TEST_OUT:$PLUGIN_JAR:$RL_JAR"
+"$JAVAC" --release 17 -encoding UTF-8 -nowarn -cp "$RL_JAR:$PLUGIN_JAR:$RUNNER_JAR" -d "$TEST_OUT" @"$HERE/tests/build/sources.txt"
+CP="$TEST_OUT:$PLUGIN_JAR:$RUNNER_JAR:$RL_JAR"
 
 echo "== Java logic tests (plugin helpers + embedded server logic) =="
 "$JAVA" -Xmx768m -cp "$CP" net.runelite.client.plugins.runesync.RuneSyncLogicTest
 
-echo "== Embedded Quarkus server contract tests (RuneLite-like classloader) =="
+echo "== RuneLite-style plugin scan + embedded server contract tests (RuneLite-like classloader) =="
 PORT=$(python3 -c 'import socket;s=socket.socket();s.bind(("127.0.0.1",0));print(s.getsockname()[1]);s.close()')
 DATA="$(mktemp -d)"
 "$JAVA" -Xmx1g -cp "$CP" net.runelite.client.plugins.runesync.RuneSyncContractTest run "$RL_JAR" "$PLUGIN_JAR" "$PORT" "$DATA"

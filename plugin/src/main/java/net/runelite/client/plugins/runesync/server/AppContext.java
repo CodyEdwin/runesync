@@ -98,6 +98,23 @@ public class AppContext
 
 	private static Path locatePluginJar()
 	{
+		// The RuneLite-facing bridge passes the installed plugin jar path (this app classloader's
+		// own jar is the extracted nested runesync-app.jar, which is not the jar users download).
+		String external = System.getProperty("runesync.plugin.jar");
+		if (external != null && !external.isEmpty())
+		{
+			try
+			{
+				Path path = Paths.get(external);
+				if (Files.isRegularFile(path))
+				{
+					return path;
+				}
+			}
+			catch (Exception ignored)
+			{
+			}
+		}
 		try
 		{
 			URI uri = AppContext.class.getProtectionDomain().getCodeSource().getLocation().toURI();

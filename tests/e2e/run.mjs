@@ -85,7 +85,6 @@ async function main() {
   serverProcess = spawn(javaBin, [
     "-Xmx1g",
     `-Drunesync.port=${port}`,
-    `-Dquarkus.http.port=${port}`,
     `-Drunesync.data.dir=${dataDir}`,
     "-Drunesync.price.refresh=0",
     "-jar", PLUGIN_JAR,
@@ -108,7 +107,7 @@ async function main() {
   assertEqual(health.version, "2.0.0", "embedded server version");
   syncKey = JSON.parse(fs.readFileSync(path.join(dataDir, "config.json"), "utf8")).syncKey;
   assert(typeof syncKey === "string" && syncKey.length === 43, "generated sync key");
-  console.log(`E2E server ${base} (embedded plugin jar, pid ${serverProcess.pid})`);
+  console.log(`E2E server ${base} (plugin jar standalone bridge, pid ${serverProcess.pid})`);
 
   browser = await chromium.launch({ headless: true });
   const context = await browser.newContext({ viewport: { width: 1500, height: 1000 }, deviceScaleFactor: 1 });

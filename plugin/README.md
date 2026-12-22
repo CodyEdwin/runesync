@@ -20,7 +20,7 @@ Requirements: **JDK 17+** and **Maven 3.9+** (the script downloads Apache Maven 
 RL="$HOME/.runelite/runelite.jar" ./plugin/build.sh      # desktop RuneLite jar
 ```
 
-`build.sh` builds the Quarkus uber-jar (`mvn package`, Java 17, Quarkus 3.40.2), compiles the RuneLite plugin classes (`plugin/src/plugin/java`) against the RuneLite jar and the Quarkus jar, merges them, and prints the SHA-256 of `plugin/build/runesync.jar` (~23 MB).
+`build.sh` builds the Quarkus uber-jar (`mvn package`, Java 17, Quarkus 3.40.2), compiles the RuneLite plugin classes (`plugin/src/plugin/java`) against the RuneLite jar, and packages them as the outer plugin jar with the Quarkus app nested as `runesync-app.jar`. RuneLite only scans the ~15 outer plugin classes (its sideload loader fails on any unloadable class); `RuneSyncBridge` extracts the nested app jar to `~/.runelite/runesync/cache/` and starts it. Prints the SHA-256 of `plugin/build/runesync.jar` (~21 MB).
 
 A tested release build is committed at `plugin/dist/runesync.jar` (+ `runesync.jar.sha256`). It is attached to the GitHub release and published to RuneLite Mobile's [`custom-plugins` release](https://github.com/CodyEdwin/runelite-mobile/releases/tag/custom-plugins) for in-game updates.
 
@@ -49,6 +49,10 @@ A tested release build is committed at `plugin/dist/runesync.jar` (+ `runesync.j
 - Data directory: `~/.runelite/runesync/` — `db/runesync.mv.db` (H2), `config.json` (sync key, mode `0600`, only for external `POST /api/sync` clients), `prices.json`, `item-icons/`.
 - Pending loot queue: `~/.runelite/runesync-state.json` (events carry UUIDs; removed only after the server acknowledges them).
 - The website binds to `127.0.0.1` only; foreign `Host` headers are rejected. The plugin never logs payloads or keys and only talks to your local server (plus the server's optional OSRS Wiki price / RuneProfile icon fetches).
+
+## Jar layout (why the app jar is nested)
+
+RuneLite's `PluginManager.loadSideLoadPlugins()` loads every class in each jar in `~/.runelite/sideloaded-plugins` and aborts the whole jar if any class fails to load. A flat Quarkus uber-jar contains optional classes with missing dependencies and multi-release `META-INF/versions` entries that fail, so RuneSync never appeared in the plugin list. `runesync.jar` therefore contains only the RuneLite-facing classes at the top level plus the nested `runesync-app.jar`, extracted at runtime to `~/.runelite/runesync/cache/runesync-app.jar`.
 
 ## Hot-load / RuneLite Mobile notes
 

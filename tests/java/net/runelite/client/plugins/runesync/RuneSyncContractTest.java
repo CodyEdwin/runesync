@@ -128,8 +128,9 @@ public final class RuneSyncContractTest
 
 	private static ClassLoader runeLiteClassLoader(Path runeliteJar, Path pluginJar) throws Exception
 	{
-		URLClassLoader parent = new URLClassLoader(new URL[]{runeliteJar.toUri().toURL()}, ClassLoader.getPlatformClassLoader());
-		return new URLClassLoader(new URL[]{pluginJar.toUri().toURL()}, parent);
+		// RuneLite's real sideloaded PluginClassLoader: child-first over the plugin jar, falling
+		// back to the client classloader (here the test JVM classpath containing runelite.jar).
+		return net.runelite.client.plugins.PluginClassLoaderProbe.create(pluginJar.toFile(), ClassLoader.getSystemClassLoader());
 	}
 
 	public static void main(String[] args) throws Exception
@@ -161,9 +162,9 @@ public final class RuneSyncContractTest
 	private static void runChild(Path runeliteJar, Path pluginJar, int port, Path dataDir) throws Exception
 	{
 		ClassLoader loader = runeLiteClassLoader(runeliteJar, pluginJar);
-		Class<?> serverClass = loader.loadClass("net.runelite.client.plugins.runesync.server.RuneSyncServer");
-		Method start = serverClass.getMethod("start", int.class, Path.class, boolean.class);
-		Method stop = serverClass.getMethod("stop");
+		Class<?> bridge = loader.loadClass("net.runelite.client.plugins.runesync.RuneSyncBridge");
+		Method start = bridge.getMethod("start", int.class, Path.class, boolean.class);
+		Method stop = bridge.getMethod("stop");
 		Object ok = start.invoke(null, port, dataDir, false);
 		if (!Boolean.TRUE.equals(ok))
 		{
@@ -206,12 +207,27 @@ public final class RuneSyncContractTest
 	{
 		Files.createDirectories(dataDir);
 		ClassLoader loader = runeLiteClassLoader(runeliteJar, pluginJar);
-		Class<?> serverClass = loader.loadClass("net.runelite.client.plugins.runesync.server.RuneSyncServer");
-		Method start = serverClass.getMethod("start", int.class, Path.class, boolean.class);
-		Method stop = serverClass.getMethod("stop");
-		Method isRunning = serverClass.getMethod("isRunning");
+		// Simulate RuneLite's sideloaded plugin scan: every class in the plugin jar must load.
+		com.google.common.reflect.ClassPath pluginScan = com.google.common.reflect.ClassPath.from(loader);
+		int scanned = 0;
+		for (com.google.common.reflect.ClassPath.ClassInfo info : pluginScan.getAllClasses())
+		{
+			info.load();
+			scanned++;
+		}
+		check(scanned > 3 && scanned < 200, "plugin jar is small and every class loads in a RuneLite-like loader (" + scanned + " classes)");
+		Class<?> pluginClass = loader.loadClass("net.runelite.client.plugins.runesync.RuneSyncPlugin");
+		java.lang.annotation.Annotation descriptor = pluginClass.getAnnotation((Class) loader.loadClass("net.runelite.client.plugins.PluginDescriptor"));
+		check(descriptor != null, "RuneSyncPlugin has @PluginDescriptor");
+		eq("RuneSync", descriptor.getClass().getMethod("name").invoke(descriptor), "plugin descriptor name is RuneSync");
+		check(java.util.Arrays.asList((String[]) descriptor.getClass().getMethod("tags").invoke(descriptor)).contains("runesync"), "plugin descriptor tags include runesync");
+
+		Class<?> bridge = loader.loadClass("net.runelite.client.plugins.runesync.RuneSyncBridge");
+		Method start = bridge.getMethod("start", int.class, Path.class, boolean.class);
+		Method stop = bridge.getMethod("stop");
+		Method isRunning = bridge.getMethod("isRunning");
 		Object ok = start.invoke(null, port, dataDir, false);
-		eq(Boolean.TRUE, ok, "embedded Quarkus server started inside RuneLite-like classloader");
+		eq(Boolean.TRUE, ok, "embedded app started through the bridge");
 		String base = "http://127.0.0.1:" + port;
 		try
 		{

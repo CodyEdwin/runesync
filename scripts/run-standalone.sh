@@ -20,6 +20,6 @@ if [ -z "${JAVA_HOME:-}" ]; then
 fi
 JAVA="${JAVA:-${JAVA_HOME:+$JAVA_HOME/bin/}java}"
 exec "$JAVA" -Xmx512m \
-    "-Drunesync.port=$PORT" "-Dquarkus.http.port=$PORT" \
+    "-Drunesync.port=$PORT" \
     "-Drunesync.data.dir=$DATA" \
     -jar "$JAR"

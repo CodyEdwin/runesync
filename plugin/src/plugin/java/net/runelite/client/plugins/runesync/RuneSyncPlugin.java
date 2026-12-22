@@ -1,7 +1,5 @@
 package net.runelite.client.plugins.runesync;
 
-import net.runelite.client.plugins.runesync.server.ApiException;
-import net.runelite.client.plugins.runesync.server.RuneSyncServer;
 
 import com.google.gson.Gson;
 import com.google.gson.JsonArray;
@@ -207,7 +205,7 @@ public class RuneSyncPlugin extends Plugin
 
 		panel = new RuneSyncPanel(this);
 		panel.setPending(pendingStore.pendingCount());
-		panel.setSiteUrl(RuneSyncServer.baseUrlFor(config.port()));
+		panel.setSiteUrl(RuneSyncBridge.baseUrlFor(config.port()));
 		panel.setSiteStatus("Starting…", 2);
 		panel.setStatus("Starting the website…", 0);
 		startEmbeddedServer();
@@ -231,8 +229,8 @@ public class RuneSyncPlugin extends Plugin
 		listen(LootReceived.class, this::onLootReceived);
 
 		autoTickFuture = scheduler.scheduleWithFixedDelay(this::autoTick, 60, 20, TimeUnit.SECONDS);
-		log.info("RuneSync: started (website {})", RuneSyncServer.baseUrlFor(config.port()));
-		System.out.println("RuneSync: started (website " + RuneSyncServer.baseUrlFor(config.port()) + ")");
+		log.info("RuneSync: started (website {})", RuneSyncBridge.baseUrlFor(config.port()));
+		System.out.println("RuneSync: started (website " + RuneSyncBridge.baseUrlFor(config.port()) + ")");
 	}
 
 	private void startEmbeddedServer()
@@ -241,9 +239,9 @@ public class RuneSyncPlugin extends Plugin
 		// Quarkus takes a few seconds to boot; never block RuneLite's startup thread.
 		Thread starter = new Thread(() ->
 		{
-			final boolean ok = RuneSyncServer.start(port, RuneSyncServer.defaultDataDir(), true);
-			final String error = RuneSyncServer.lastError();
-			final String url = RuneSyncServer.baseUrlFor(port);
+			final boolean ok = RuneSyncBridge.start(port, RuneSyncBridge.defaultDataDir(), true);
+			final String error = RuneSyncBridge.lastError();
+			final String url = RuneSyncBridge.baseUrlFor(port);
 			runOnUi(() ->
 			{
 				RuneSyncPanel p = panel;
@@ -280,7 +278,7 @@ public class RuneSyncPlugin extends Plugin
 
 	private static String describeProfiles()
 	{
-		java.util.List<java.util.Map<String, Object>> profiles = RuneSyncServer.profiles();
+		java.util.List<java.util.Map<String, Object>> profiles = RuneSyncBridge.profiles();
 		if (profiles.isEmpty())
 		{
 			return "No profiles yet";
@@ -329,7 +327,7 @@ public class RuneSyncPlugin extends Plugin
 			scheduler.shutdownNow();
 			scheduler = null;
 		}
-		RuneSyncServer.stop();
+		RuneSyncBridge.stop();
 		panel = null;
 		log.info("RuneSync: stopped");
 		System.out.println("RuneSync: stopped");
@@ -360,7 +358,7 @@ public class RuneSyncPlugin extends Plugin
 			{
 				scheduleRapidSync("login", 4);
 			}
-			if (RuneSyncServer.isRunning())
+			if (RuneSyncBridge.isRunning())
 			{
 				ScheduledExecutorService exec = scheduler;
 				if (exec != null)
@@ -827,13 +825,13 @@ public class RuneSyncPlugin extends Plugin
 
 	public void openSite()
 	{
-		LinkBrowser.browse(RuneSyncServer.baseUrl() + "/");
+		LinkBrowser.browse(RuneSyncBridge.baseUrl() + "/");
 	}
 
 	public void openProfile()
 	{
 		String name = lastUsername;
-		String base = RuneSyncServer.baseUrl();
+		String base = RuneSyncBridge.baseUrl();
 		if (name == null || name.isEmpty())
 		{
 			LinkBrowser.browse(base + "/");
@@ -852,7 +850,7 @@ public class RuneSyncPlugin extends Plugin
 
 	public void openSetup()
 	{
-		LinkBrowser.browse(RuneSyncServer.baseUrl() + "/#setup");
+		LinkBrowser.browse(RuneSyncBridge.baseUrl() + "/#setup");
 	}
 
 	// ------------------------------------------------------------------ synchronisation
@@ -860,7 +858,7 @@ public class RuneSyncPlugin extends Plugin
 	{
 		try
 		{
-			if (!RuneSyncServer.isRunning())
+			if (!RuneSyncBridge.isRunning())
 			{
 				return;
 			}
@@ -877,7 +875,7 @@ public class RuneSyncPlugin extends Plugin
 
 	private ManifestData loadManifestLocal()
 	{
-		String json = RuneSyncServer.manifestJson();
+		String json = RuneSyncBridge.manifestJson();
 		JsonObject root = gson.fromJson(json, JsonObject.class);
 		return ManifestParser.parse(root);
 	}
@@ -889,8 +887,8 @@ public class RuneSyncPlugin extends Plugin
 			RuneSyncPanel p = panel;
 			if (p != null)
 			{
-				p.setSiteUrl(RuneSyncServer.baseUrl());
-				p.setSiteStatus(RuneSyncServer.isRunning() ? "Running" : "Stopped", RuneSyncServer.isRunning() ? 1 : 3);
+				p.setSiteUrl(RuneSyncBridge.baseUrl());
+				p.setSiteStatus(RuneSyncBridge.isRunning() ? "Running" : "Stopped", RuneSyncBridge.isRunning() ? 1 : 3);
 				p.setStatus(status, tone);
 			}
 		});
@@ -914,9 +912,9 @@ public class RuneSyncPlugin extends Plugin
 		});
 		try
 		{
-			if (!RuneSyncServer.isRunning())
+			if (!RuneSyncBridge.isRunning())
 			{
-				throw new ApiException(0, "server_stopped", "The built-in RuneSync website is not running. Check the Website port setting and restart RuneLite.");
+				throw new IllegalStateException("The built-in RuneSync website is not running. Check the Website port setting and restart RuneLite.");
 			}
 			ManifestData currentManifest = manifest;
 			if (currentManifest == null || System.currentTimeMillis() - manifestFetchedAt > TimeUnit.HOURS.toMillis(1))
@@ -957,7 +955,7 @@ public class RuneSyncPlugin extends Plugin
 			}
 
 			String payloadJson = gson.toJson(bundle.payload);
-			String responseJson = RuneSyncServer.syncJson(payloadJson);
+			String responseJson = RuneSyncBridge.syncJson(payloadJson);
 			SyncResponse response = SyncResponse.from(gson.fromJson(responseJson, JsonObject.class));
 
 			// Acknowledge exactly the events that were in this request; newer events stay queued.
@@ -996,7 +994,7 @@ public class RuneSyncPlugin extends Plugin
 				}
 				p.setAccount(username);
 				p.setSiteStatus("Running", 1);
-				p.setSiteUrl(RuneSyncServer.baseUrl());
+				p.setSiteUrl(RuneSyncBridge.baseUrl());
 				p.setProfiles(describeProfiles());
 				p.setStatus("Synced successfully", 1);
 				p.setLastSync(clockText + " · " + (response.duplicate ? "Already up to date" : summary), "Source: " + eventSource + " · " + bundle.pendingSent + " drop(s) sent");
@@ -1014,12 +1012,6 @@ public class RuneSyncPlugin extends Plugin
 			{
 				scheduleRapidSync("pending-retry", 4);
 			}
-		}
-		catch (ApiException e)
-		{
-			String message = e.getMessage() == null ? "Sync failed" : e.getMessage();
-			reportFailure(currentPanel, "Sync failed", message, 3);
-			log.warn("RuneSync: sync failed: {}", message);
 		}
 		catch (Exception e)
 		{
