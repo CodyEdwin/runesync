@@ -15,6 +15,7 @@ RuneSync is now a single self-contained RuneLite plugin: the tracker website, AP
 - **Plugin-only Maven build** (`plugin/pom.xml`, rewritten `plugin/build.sh`) with Quarkus uber-jar packaging, Java 17 bytecode (Quarkus 3.40.2 is pinned because RuneLite Mobile ships a Java 17 runtime; Quarkus 4 requires Java 21), and automatic Maven download into `plugin/.maven` when `mvn` is missing.
 - **Standalone preview helper** `scripts/run-standalone.sh` for working on the website without RuneLite.
 - `plugin/dist/runesync.jar` (+ `.sha256`) committed as the tested release snapshot; seed data moved to `seed/` and bundled as plugin resources with `web/`.
+- **Static GitHub Pages demo** (`scripts/build_pages.mjs`, `scripts/test_pages.mjs`): bakes the seeded Demo + Bakerisbeter profiles into static JSON, copies the site with a `/runesync/` base path and a fetch/history shim, and verifies it with Playwright under a Pages-like server.
 - Java test suites: `RuneSyncLogicTest` (79 checks) and `RuneSyncContractTest` (114 checks: built jar loaded in a RuneLite-like classloader, embedded Quarkus boot, HTTP contract, auth/validation/oversize errors, two-stage sync, persistence across a fresh JVM process, and embedded shutdown without `System.exit`). Playwright E2E (26 checks) now runs against the website served by the built plugin jar.
 
 ### Changed

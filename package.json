@@ -7,6 +7,8 @@
   "scripts": {
     "test": "node --test tests/js/",
     "test:e2e": "node tests/e2e/run.mjs",
+    "pages:build": "node scripts/build_pages.mjs",
+    "pages:test": "node scripts/test_pages.mjs",
     "export:game-data": "node scripts/import/export_game_data.mjs"
   },
   "devDependencies": {

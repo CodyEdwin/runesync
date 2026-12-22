@@ -96,6 +96,17 @@ The **RuneSync** panel in RuneLite lets you manage everything from the game:
 - **Last sync** card: time, summary of what changed (activities, drops, items, bank/gear) and **Sync now**.
 - **Trackers** card: pending drops, bank snapshot, worn equipment, loot history import state.
 
+## Live static demo on GitHub Pages
+
+A read-only build of RuneSync runs on GitHub Pages: **<https://codyedwin.github.io/runesync/>**. It contains baked snapshots of both seeded profiles (Demo and Bakerisbeter) so you can browse the profile board, Loot Tracker, Bank and XP Tracker without installing anything. GitHub Pages is static hosting only — live sync and your own profiles stay in the plugin on your machine.
+
+```sh
+node scripts/build_pages.mjs --out pages-dist   # bake seeded profiles + copy web/ with the /runesync/ base path
+node scripts/test_pages.mjs --dir pages-dist     # Playwright check of the static build
+```
+
+The build adds a small `static-shim.js` (fetch/history base path + baked API responses) and publishes `pages-dist/` to the `gh-pages` branch (GitHub Pages → build from branch `gh-pages` / root).
+
 ## Using the site
 
 - **Home `/`** — live preview, profile cards, local totals and quick links into the tracker pages.

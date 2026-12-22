@@ -3,7 +3,13 @@
 const TRACKER_SECTIONS = new Set(["loot", "bank", "xp"]);
 
 export function parseLocation(location = window.location) {
-  const segments = location.pathname
+  // Static builds (e.g. GitHub Pages under /runesync/) set window.__RUNESYNC_BASE__.
+  const base = (typeof window !== "undefined" && window.__RUNESYNC_BASE__) || "";
+  let pathname = location.pathname || "/";
+  if (base && (pathname === base || pathname.startsWith(`${base}/`))) {
+    pathname = pathname.slice(base.length) || "/";
+  }
+  const segments = pathname
     .split("/")
     .filter(Boolean)
     .map((part) => {
@@ -85,6 +91,9 @@ export function installLinkHandler() {
     const href = anchor.getAttribute("href");
     if (!href || !href.startsWith("/")) return;
     event.preventDefault();
-    if (href !== window.location.pathname + window.location.search) navigate(href);
+    const base = (typeof window !== "undefined" && window.__RUNESYNC_BASE__) || "";
+    let current = window.location.pathname;
+    if (base && (current === base || current.startsWith(`${base}/`))) current = current.slice(base.length) || "/";
+    if (href !== current + window.location.search) navigate(href);
   });
 }
